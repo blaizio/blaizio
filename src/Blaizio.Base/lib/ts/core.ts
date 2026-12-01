@@ -22,6 +22,18 @@
 // sites are fire-and-forget, surfaces as an uncaught promise rejection in the console. That
 // teardown race is benign (the component is gone; there is nobody left to notify), so these
 // wrappers swallow exactly that rejection and keep every other failure loud.
+//
+// One host hides which failure it was. A server circuit without CircuitOptions.DetailedErrors
+// answers every failed call with the same sentence ("There was an exception invoking '<method>'.
+// For more details turn on detailed exceptions ..."), so a disposed reference and a handler that
+// threw read alike there. A fire-and-forget callback swallows that answer too: the teardown race
+// is the common case, and the console of a deployed site is no place to report it. The price is
+// that a handler that threw is silent in the browser on that host (the server logs it at Debug
+// level; with DetailedErrors on, it rejects here as on every other host).
+// A result-bearing callback keeps rejecting, because answering its fallback for a handler that
+// threw would carry on as if the call had succeeded. So a module must not count on the fallback
+// for a call it can make after its component is gone: the owner keeps the reference alive until
+// the instance is disposed (see BaseFocusScope.DisposeAsync).
 // ---------------------------------------------------------------------------------------------
 
 interface DotNetCallbackRef {
@@ -39,9 +51,16 @@ const isDisposedRefError = (e: unknown): boolean => {
   return message.includes('no tracked object') || message.includes('already disposed');
 };
 
+/** The one sentence a server circuit without DetailedErrors gives for every failed .NET call. */
+const isHiddenServerError = (e: unknown): boolean => {
+  const message = e instanceof Error ? e.message : String(e);
+  return message.includes('There was an exception invoking');
+};
+
 /**
  * Fire-and-forget callback into .NET. Null/undefined refs no-op; a disposed-reference rejection
- * is swallowed; anything else rethrows (stays an unhandled rejection, exactly as loud as before).
+ * is swallowed, and so is a failure the server hides the cause of; anything else rethrows (stays
+ * an unhandled rejection, exactly as loud as before).
  */
 export const invokeDotNet = (
   ref: DotNetCallbackRef | null | undefined,
@@ -50,13 +69,14 @@ export const invokeDotNet = (
 ): Promise<unknown> =>
   ref
     ? ref.invokeMethodAsync(method, ...args).catch((e: unknown) => {
-        if (!isDisposedRefError(e)) throw e;
+        if (!isDisposedRefError(e) && !isHiddenServerError(e)) throw e;
       })
     : Promise.resolve();
 
 /**
  * Result-bearing callback into .NET. A disposed-reference rejection resolves to
- * <paramref>fallback</paramref> instead; anything else rethrows.
+ * <paramref>fallback</paramref> instead; anything else rethrows, the failure a server hides the
+ * cause of included (see the note at the top of this section).
  */
 export const invokeDotNetResult = async <T>(
   ref: DotNetCallbackRef,
