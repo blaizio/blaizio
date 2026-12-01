@@ -51,9 +51,9 @@ public class JsInstanceTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
             InvokeAsync<TValue>(identifier, args);
 
-        public FakeInstance Land()
+        public FakeInstance Land(Exception? failingWith = null)
         {
-            var instance = new FakeInstance();
+            var instance = new FakeInstance { Throw = failingWith };
             _pending.Dequeue().SetResult(instance);
             return instance;
         }
@@ -196,6 +196,37 @@ public class JsInstanceTests
         await landing;
         instance.Throw = new JSDisconnectedException("gone");
         await live.DisposeAsync(); // releasing over a dead circuit must not throw
+    }
+
+    [Fact]
+    public async Task A_late_instance_whose_dispose_fails_is_still_let_go_without_an_error()
+    {
+        var module = new FakeModule();
+        var handle = new JsInstance();
+
+        var creating = handle.CreateAsync(module, "create");
+        await handle.DisposeAsync();
+        var instance = module.Land(new JSException("dispose failed in the page"));
+
+        // Out of the owner's OnAfterRenderAsync this would end a server circuit, for a component
+        // that is gone already.
+        Assert.False(await creating);
+        Assert.True(instance.Disposed);
+    }
+
+    [Fact]
+    public async Task An_owned_instance_whose_dispose_fails_reports_it_and_still_gives_its_reference_back()
+    {
+        var module = new FakeModule();
+        var handle = new JsInstance();
+
+        var creating = handle.CreateAsync(module, "create");
+        var instance = module.Land();
+        await creating;
+        instance.Throw = new JSException("dispose failed in the page");
+
+        await Assert.ThrowsAsync<JSException>(async () => await handle.DisposeAsync());
+        Assert.True(instance.Disposed);
     }
 
     [Fact]

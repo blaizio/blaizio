@@ -69,7 +69,7 @@ public sealed class JsInstance : IAsyncDisposable
 
         if (_disposed || epoch != _epoch || _reference is not null)
         {
-            await ReleaseAsync(reference);
+            await ReleaseAsync(reference, late: true);
             return false;
         }
 
@@ -137,13 +137,22 @@ public sealed class JsInstance : IAsyncDisposable
         return ReleaseAsync();
     }
 
-    private static async ValueTask ReleaseAsync(IJSObjectReference? reference)
+    // late: the instance arrived after its owner was disposed or released, and is let go from
+    // inside the creation call (the owner's OnAfterRenderAsync).
+    private static async ValueTask ReleaseAsync(IJSObjectReference? reference, bool late = false)
     {
         if (reference is null) return;
         try
         {
-            await reference.InvokeVoidAsync("dispose");
-            await reference.DisposeAsync();
+            try
+            {
+                await reference.InvokeVoidAsync("dispose");
+            }
+            finally
+            {
+                // A dispose() that fails still gives its reference back to the page.
+                await reference.DisposeAsync();
+            }
         }
         catch (JSDisconnectedException)
         {
@@ -152,6 +161,13 @@ public sealed class JsInstance : IAsyncDisposable
         catch (ObjectDisposedException)
         {
             // The runtime itself was torn down first.
+        }
+        catch (JSException) when (late)
+        {
+            // The dispose() of an instance nobody owns failed. Its owner is gone, so there is no
+            // one to tell, and on a server circuit an exception out of OnAfterRenderAsync ends the
+            // circuit: the whole page, for a component that is not on it any more. A dispose()
+            // that fails for an owner that is still there stays an error.
         }
     }
 }

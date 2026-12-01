@@ -9,6 +9,27 @@ lockstep under one version.
 ## Unreleased
 
 ### Fixed
+- **Focus scope** (Blaizio.Base): on a server circuit without `CircuitOptions.DetailedErrors`, a
+  surface removed while its focus scope was still being created ended the circuit. Moving the
+  pointer in and out of a Dropdown Menu submenu quickly was enough; Dropdown Menu, Context Menu,
+  Menubar, Popover and Dialog all carry a focus scope. The scope's script instance arrived after
+  the component was disposed and was released, its `dispose()` asked `HandleCloseAutoFocus`
+  through a `DotNetObjectReference` that was disposed already, and that host reports every
+  failed call with one fixed sentence, which the script's disposed-reference guard does not
+  recognise. The failure came back through the release as a `JSException` out of
+  `OnAfterRenderAsync`. The scope now keeps its reference until the late instance is released,
+  and answers its two questions without raising `OnOpenAutoFocus` or `OnCloseAutoFocus`, since
+  the app never saw that scope open. A scope removed during the module import no longer leaves
+  a reference behind either.
+- **JsInstance** (Blaizio.Base): an instance that arrives after its owner was disposed is let go
+  without an error when its `dispose()` fails, and a `dispose()` that fails always gives its
+  script reference back. A `dispose()` that fails for an owner still on the page is an error as
+  before.
+- **Base**: on a server circuit without `CircuitOptions.DetailedErrors`, a callback that reaches
+  .NET after its component was removed no longer shows as an uncaught promise rejection in the
+  browser console. That host does not say whether the component was gone or its handler threw,
+  so on it a handler that throws from such a callback is silent in the browser as well: turn
+  `DetailedErrors` on to see it. A callback that waits for an answer rejects as before.
 - **Focus scope** (Blaizio.Base): under reduced motion, a surface that shows only once it is
   placed (a Popover, say) could take its opening focus itself instead of giving it to its first
   control. `blaizio.css` gives every property a 0.01ms transition there, so the controls took

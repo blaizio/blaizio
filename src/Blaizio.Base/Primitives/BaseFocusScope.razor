@@ -46,6 +46,10 @@
     private ElementReference _container;
     private readonly JsInstance _scope = new();
     private DotNetObjectReference<BaseFocusScope>? _selfRef;
+    // The factory call is on its way to the page and back.
+    private bool _creating;
+    // Disposed before the script instance arrived: the scope never opened for the app.
+    private bool _abandoned;
 
     // tabindex="-1" lets the container itself hold focus when nothing inside is tabbable.
     private IReadOnlyDictionary<string, object> BuildAttributes() =>
@@ -62,19 +66,33 @@
         if (!firstRender) return;
 
         var module = await JsModules.ImportAsync(Js, "./_content/blaizio.base/dist/focusScope.js");
+        if (_scope.IsDisposed) return; // removed during the import: nothing to create
+
         _selfRef = DotNetObjectReference.Create(this);
-        await _scope.CreateAsync(module, "createFocusScope", _container, _selfRef, new FocusScopeOptions
+        _creating = true;
+        try
         {
-            Loop = Loop,
-            Trapped = Trapped,
-            HasOpenAutoFocus = OnOpenAutoFocus.HasDelegate,
-            HasCloseAutoFocus = OnCloseAutoFocus.HasDelegate,
-        });
+            await _scope.CreateAsync(module, "createFocusScope", _container, _selfRef, new FocusScopeOptions
+            {
+                Loop = Loop,
+                Trapped = Trapped,
+                HasOpenAutoFocus = OnOpenAutoFocus.HasDelegate,
+                HasCloseAutoFocus = OnCloseAutoFocus.HasDelegate,
+            });
+        }
+        finally
+        {
+            _creating = false;
+            // DisposeAsync ran under the call and left the reference to this continuation: the
+            // script instance that landed late has been released by now, so nothing calls it again.
+            if (_scope.IsDisposed) _selfRef.Dispose();
+        }
     }
 
     [JSInvokable]
     public async Task<bool> HandleOpenAutoFocus()
     {
+        if (_abandoned) return false;
         var args = new FocusScopeEvent();
         await OnOpenAutoFocus.InvokeAsync(args);
         return args.DefaultPrevented;
@@ -83,6 +101,7 @@
     [JSInvokable]
     public async Task<bool> HandleCloseAutoFocus()
     {
+        if (_abandoned) return false;
         var args = new FocusScopeEvent();
         await OnCloseAutoFocus.InvokeAsync(args);
         return args.DefaultPrevented;
@@ -100,8 +119,16 @@
 
     public async ValueTask DisposeAsync()
     {
+        // Removed before the script instance arrived (a submenu the pointer crossed, say). The
+        // instance still lands: its constructor asks HandleOpenAutoFocus, and releasing it asks
+        // HandleCloseAutoFocus, both through the reference below. So the reference outlives this
+        // call until the release is done (OnAfterRenderAsync disposes it), and neither question
+        // reaches the app, which never saw this scope open. Disposing it here made both calls
+        // fail, and the second failure came back through the release and ended the circuit.
+        if (!_scope.IsCreated) _abandoned = true;
+
         // Instances only - the modules are shared via JsModules and outlive this component.
         await _scope.DisposeAsync();
-        _selfRef?.Dispose();
+        if (!_creating) _selfRef?.Dispose();
     }
 }
