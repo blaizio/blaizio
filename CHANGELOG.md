@@ -8,6 +8,12 @@ lockstep under one version.
 
 ## Unreleased
 
+## 0.3.7 - 2026-12-01
+
+One fix for apps on a server circuit: a menu, popover or dialog removed while it was still opening
+could end the circuit. Nothing changes in your project: update the tool
+(`dotnet tool update -g Blaizio.Cli`), then run `blaizio update`.
+
 ### Fixed
 - **Focus scope** (Blaizio.Base): on a server circuit without `CircuitOptions.DetailedErrors`, a
   surface removed while its focus scope was still being created ended the circuit. Moving the
