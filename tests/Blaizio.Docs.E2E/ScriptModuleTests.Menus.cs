@@ -998,6 +998,79 @@ public sealed partial class ScriptModuleTests
         Same(["ArrowRight:false"], await DrainAsync(page, "__navKeys"));
     }
 
+    [E2EFact]
+    public async Task Navigation_menu_keeps_a_panel_under_its_own_item_inside_the_window()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+        // One panel below carries a transition: with reduced motion the page gives it no duration.
+        await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.NoPreference });
+
+        await RunAsync<bool>(page,
+            """
+            const { createNavMenu } = await load('navigationMenu');
+            const host = document.createElement('div');
+            // A bar without the shared viewport: two items of 100 px, 10 px apart, each the
+            // positioned parent of its own panel.
+            const bar = (id, dir) =>
+                '<div id="' + id + '" dir="' + dir + '" data-slot="navigation-menu" data-viewport="false" style="position:relative;display:flex">' +
+                '<ul data-slot="navigation-menu-list" style="display:flex;gap:10px;list-style:none;margin:0;padding:0">' +
+                ['a', 'b'].map(name => '<li id="' + id + '-' + name + '" data-slot="navigation-menu-item" style="position:relative">' +
+                    '<button data-slot="navigation-menu-trigger" data-state="closed" style="width:100px">' + name + '</button></li>').join('') +
+                '</ul></div>';
+            host.innerHTML =
+                // Ends 20 px from the right edge of the window.
+                '<div style="position:fixed;top:120px;right:20px;z-index:99999">' + bar('ne', 'ltr') + '</div>' +
+                // Right to left, from 120 to 330: its panels grow towards the left edge of the window,
+                // with room for the first item's (it ends at 330) and none for the second's (at 220).
+                '<div style="position:fixed;top:260px;left:120px;z-index:99999">' + bar('ns', 'rtl') + '</div>' +
+                // Inside a box of 400 px that clips, from 200 to 600.
+                '<div style="position:fixed;top:400px;left:200px;width:400px;height:160px;overflow:hidden;z-index:99999">' + bar('nc', 'ltr') + '</div>';
+            document.body.append(host);
+            for (const id of ['ne', 'ns', 'nc']) createNavMenu(document.getElementById(id), null);
+            // What the component renders when an item opens: its panel, under it, start edges in line.
+            window.__navDrop = async (item, style) => {
+                const li = document.getElementById(item);
+                li.querySelector('[data-slot=navigation-menu-trigger]').setAttribute('data-state', 'open');
+                li.insertAdjacentHTML('beforeend',
+                    '<div data-slot="navigation-menu-content" data-state="open" style="' + style + ';top:100%;width:300px;height:60px">panel</div>');
+                await sleep(60);
+                const panel = li.querySelector('[data-slot=navigation-menu-content]');
+                const box = panel.getBoundingClientRect();
+                const own = li.getBoundingClientRect();
+                return { left: Math.round(box.left), right: Math.round(box.right), itemLeft: Math.round(own.left), itemRight: Math.round(own.right),
+                    window: document.documentElement.clientWidth, inlineLeft: panel.style.left };
+            };
+            return true;
+            """);
+        async Task<JsonElement> Drop(string item, string style) =>
+            await page.EvaluateAsync<JsonElement>("([item, style]) => window.__navDrop(item, style)", new[] { item, style });
+        static int At(JsonElement r, string name) => r.GetProperty(name).GetInt32();
+
+        // Room enough: the panel's start edge stays in line with its item's.
+        var roomy = await Drop("nc-a", "position:absolute;left:0");
+        Assert.Equal(At(roomy, "itemLeft"), At(roomy, "left"));
+
+        // No room: it moves in by what would be cut off, and no further. By the window... It is
+        // there at once: the styled panel has a transition duration, and moved after its style
+        // had settled it slid into place from where it was cut off, on every opening.
+        var atTheEdge = await Drop("ne-b", "position:absolute;left:0;transition:left 3s linear");
+        Assert.Equal(At(atTheEdge, "window") - 8, At(atTheEdge, "right"));
+        // ...and by an ancestor that clips: the box ends at 600.
+        var clipped = await Drop("nc-b", "position:absolute;left:0");
+        Assert.Equal(592, At(clipped, "right"));
+
+        // Right to left the panel hangs from its item's right edge and grows to the left.
+        var rtl = await Drop("ns-a", "position:absolute;right:0");
+        Assert.Equal(At(rtl, "itemRight"), At(rtl, "right"));
+        var rtlAtTheEdge = await Drop("ns-b", "position:absolute;right:0");
+        Assert.Equal(8, At(rtlAtTheEdge, "left"));
+
+        // Stacked in the flow (the narrow layout) it is left alone.
+        var stacked = await Drop("ne-a", "position:static");
+        Assert.Equal("", stacked.GetProperty("inlineLeft").GetString());
+    }
+
     // Two navigation menus (one right to left) as the component renders them closed, and
     // __navOpen(menu, item, panel), which changes the markup the way the component does when an
     // item opens: the trigger says so, and the shared viewport holds that item's content.

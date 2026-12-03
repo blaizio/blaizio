@@ -1,8 +1,9 @@
 @namespace Blaizio.Ui
 @*
     Styled navigation menu root - wraps the headless BaseNavigationMenu and supplies the morphing
-    viewport's look. Compose a BzNavigationMenuList with items inside. With Viewport off (the default is
-    on) each content drops inline under its item instead of into the shared viewport.
+    viewport's look. Compose a BzNavigationMenuList with items inside. Each content drops under its
+    own item; with Viewport on, every content shows in one shared viewport under the start of the
+    bar instead, which morphs from one panel's size to the next.
 *@
 
 <BaseNavigationMenu Value="@Value"
@@ -28,8 +29,8 @@
     /// <summary>Initial open item id when uncontrolled.</summary>
     [Parameter] public string? DefaultValue { get; set; }
 
-    /// <summary>Use the shared morphing viewport (the default). Off drops content inline under each item.</summary>
-    [Parameter] public bool Viewport { get; set; } = true;
+    /// <summary>Show every panel in one shared, morphing viewport under the start of the bar. Off (the default), each panel opens under its own item.</summary>
+    [Parameter] public bool Viewport { get; set; }
 
     /// <summary>Milliseconds the pointer must rest on a trigger before the first open. Unset inherits <c>BlaizioOptions.NavigationMenu</c> (200 out of the box).</summary>
     [Parameter] public int? OpenDelay { get; set; }

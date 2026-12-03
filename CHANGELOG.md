@@ -8,7 +8,22 @@ lockstep under one version.
 
 ## Unreleased
 
+### Changed
+- **Navigation Menu**: each panel now opens under its own trigger by default. `Viewport`, on
+  `BzNavigationMenu` and `BaseNavigationMenu`, used to default to `true`: every panel showed in
+  one shared box under the start of the bar, so the panel of the last trigger opened under the
+  first. It now defaults to `false`. To keep the shared, morphing viewport, set
+  `Viewport="true"`. A menu that already sets `Viewport` is unchanged. `blaizio update` brings the
+  new default of `BzNavigationMenu`; a project that keeps its own copy of that file keeps the old
+  one.
+
 ### Fixed
+- **Navigation Menu** (Blaizio.Base): a panel that opens under its own item stays inside the
+  window. Its start edge is lined up with the item's by CSS, which does not know where the window
+  ends: the panel of an item near the end of the bar ran past the edge and was cut off (also by
+  an ancestor that clips). The menu's script now moves such a panel in by exactly what would be
+  cut off, in both reading directions, and leaves it alone where there is room and in the narrow
+  layout where panels stack in the flow. The panel appears in place: it is not animated there.
 - **Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): on a server circuit, moving the pointer
   quickly over a menu with submenus could leave the item under the pointer without its highlight,
   and a sub-trigger lit with its submenu open beside a menu the pointer had moved on in. Three

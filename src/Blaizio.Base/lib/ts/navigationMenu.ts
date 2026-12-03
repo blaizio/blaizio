@@ -5,6 +5,10 @@
 // width/height between them). The indicator is an arrow that slides under the open trigger; we write
 // --bz-nav-ind-left / --bz-nav-ind-width from that trigger's box. A MutationObserver (data-state +
 // child swaps) and a ResizeObserver keep both in sync. Pure DOM - no .NET round-trips.
+//
+// Without the shared viewport each panel hangs under its own item, start edges in line. That is
+// CSS, and CSS does not know where the window ends: the panel of an item near the end of the bar
+// ran past the edge and was cut off. This module moves such a panel back inside (placeInline).
 
 import { invokeDotNet } from './core';
 import type { DotNetObjectReference } from './core';
@@ -28,9 +32,12 @@ class NavMenu {
     // dismissed only by hovering away, Escape or choosing a link). Capture so we see it first; pass-through
     // is preserved (we don't preventDefault) to keep the floating tier non-blocking.
     document.addEventListener('pointerdown', this.onDocPointerDown, true);
+    window.addEventListener('resize', this.onWindowResize);
     this.observe();
     this.measure();
   }
+
+  private onWindowResize = (): void => this.placeInline();
 
   private onDocPointerDown = (e: PointerEvent): void => {
     if (!this.ref) return;
@@ -170,7 +177,64 @@ class NavMenu {
     if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
 
+  /**
+   * Keeps a panel that hangs under its own item inside what can be seen: the window, and any
+   * ancestor that clips. Its start edge stays in line with the item's when there is room, and
+   * moves in by exactly what would be cut off when there is not (the start edge wins when the
+   * panel is wider than the room). Only where the panel floats: stacked in the flow (the narrow
+   * layout) it is left alone.
+   */
+  private placeInline(): void {
+    if (this.root.getAttribute('data-viewport') !== 'false') return;
+    const padding = 8;
+    for (const panel of Array.from(this.root.querySelectorAll<HTMLElement>('[data-slot=navigation-menu-content]'))) {
+      const item = panel.closest<HTMLElement>('[data-slot=navigation-menu-item]');
+      // Before anything is read: reading makes the browser settle the panel where CSS puts it,
+      // and a panel with a transition (the styled one sets a duration) would then SLIDE from
+      // there to where it is moved, on every opening. It is to appear in place.
+      const transition = panel.style.getPropertyValue('transition');
+      panel.style.setProperty('transition', 'none');
+      const settle = (): void => {
+        void panel.offsetWidth; // the move is taken in with no transition to run
+        if (transition) panel.style.setProperty('transition', transition);
+        else panel.style.removeProperty('transition');
+      };
+      if (!item || getComputedStyle(panel).position !== 'absolute') {
+        panel.style.removeProperty('left');
+        panel.style.removeProperty('right');
+        settle();
+        continue;
+      }
+
+      let min = padding;
+      let max = document.documentElement.clientWidth - padding;
+      for (let el = this.root.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (getComputedStyle(el).overflowX === 'visible') continue;
+        const box = el.getBoundingClientRect();
+        min = Math.max(min, box.left + padding);
+        max = Math.min(max, box.right - padding);
+      }
+
+      // offsetWidth, not the painted box: the panel may be part way through a zoom as it enters.
+      const width = panel.offsetWidth;
+      const anchor = item.getBoundingClientRect();
+      const rtl = getComputedStyle(panel).direction === 'rtl';
+      const wanted = rtl ? anchor.right - width : anchor.left;
+      // Moved only as far as the far edge asks for, and never past where the item's own edge
+      // puts it: an item that sits right at a boundary keeps its panel in line with it.
+      const left = rtl
+        ? Math.min(Math.max(wanted, min), Math.max(wanted, max - width))
+        : Math.max(Math.min(wanted, max - width), Math.min(wanted, min));
+      const parent = (panel.offsetParent as HTMLElement | null) ?? item;
+      const origin = parent.getBoundingClientRect().left + parent.clientLeft;
+      panel.style.left = `${Math.round(left - origin)}px`;
+      panel.style.right = 'auto';
+      settle();
+    }
+  }
+
   measure() {
+    this.placeInline();
     const vp = this.root.querySelector('[data-slot=navigation-menu-viewport]') as HTMLElement | null;
     if (vp) {
       const content = this.content();
@@ -205,6 +269,7 @@ class NavMenu {
     this.mo.disconnect();
     this.root.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('pointerdown', this.onDocPointerDown, true);
+    window.removeEventListener('resize', this.onWindowResize);
   }
 }
 

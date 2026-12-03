@@ -9,9 +9,9 @@
     leaving the whole menu closes after a brief delay (so the pointer can travel from a trigger down
     onto the content). Cascades itself so items/triggers/contents/links read + drive the state.
 
-    In viewport mode each item's content is RELAYED into one shared viewport (rendered here, below the
-    list) that morphs to the active content's size (measured by ts/navigationMenu.js); with viewport
-    off each content drops inline under its own item.
+    Each content drops inline under its own item. In viewport mode (Viewport on) each item's content
+    is RELAYED into one shared viewport instead (rendered here, below the list) that morphs to the
+    active content's size (measured by ts/navigationMenu.js).
 *@
 
 <CascadingValue Value="this" IsFixed="true">
@@ -40,8 +40,8 @@
     /// <summary>Raised with the new open item id. Enables <c>@bind-Value</c>.</summary>
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
 
-    /// <summary>Relay each content into one shared, morphing viewport (the default). When off, content drops inline under its item.</summary>
-    [Parameter] public bool Viewport { get; set; } = true;
+    /// <summary>Relay each content into one shared, morphing viewport under the list. Off (the default), each content drops inline under its own item.</summary>
+    [Parameter] public bool Viewport { get; set; }
 
     /// <summary>Milliseconds the pointer must rest on a trigger before the FIRST open. Unset inherits <see cref="BlaizioOptions"/> (200 out of the box).</summary>
     [Parameter] public int? OpenDelay { get; set; }

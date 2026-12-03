@@ -41,7 +41,8 @@
 
         var root = cut.Find("[data-slot=navigation-menu]");
         Assert.Equal("Main", root.GetAttribute("aria-label"));
-        Assert.Equal("true", root.GetAttribute("data-viewport"));
+        // Each panel under its own item unless the shared viewport is asked for.
+        Assert.Equal("false", root.GetAttribute("data-viewport"));
         Assert.Contains("mx-auto", root.ClassList);
         var list = cut.Find("ul#list[data-slot=navigation-menu-list]");
         Assert.Contains("gap-2", list.ClassList);
@@ -63,9 +64,10 @@
     }
 
     [Fact]
-    public void A_press_on_a_trigger_opens_its_panel_in_the_shared_viewport()
+    public void With_the_viewport_a_press_on_a_trigger_opens_its_panel_in_the_shared_viewport()
     {
-        var cut = Render(@<BzNavigationMenu>@Menu()</BzNavigationMenu>);
+        var cut = Render(@<BzNavigationMenu Viewport="true">@Menu()</BzNavigationMenu>);
+        Assert.Equal("true", cut.Find("[data-slot=navigation-menu]").GetAttribute("data-viewport"));
 
         cut.FindAll("[data-slot=navigation-menu-trigger]")[0].Click();
 
@@ -88,6 +90,22 @@
         cut.FindAll("[data-slot=navigation-menu-trigger]")[0].Click();
         cut.FindAll("[data-slot=navigation-menu-trigger]")[1].Click();
         Assert.Equal("closed open", Triggers(cut));
+        // One panel, under the second item.
+        Assert.Equal("About", Assert.Single(cut.FindAll("li [data-slot=navigation-menu-content]")).TextContent.Trim());
+
+        cut.FindAll("[data-slot=navigation-menu-trigger]")[1].Click();
+        Assert.Equal("closed closed", Triggers(cut));
+        Assert.Empty(cut.FindAll("[data-slot=navigation-menu-content]"));
+    }
+
+    [Fact]
+    public void With_the_viewport_opening_another_trigger_swaps_the_panel_in_it()
+    {
+        var cut = Render(@<BzNavigationMenu Viewport="true">@Menu()</BzNavigationMenu>);
+
+        cut.FindAll("[data-slot=navigation-menu-trigger]")[0].Click();
+        cut.FindAll("[data-slot=navigation-menu-trigger]")[1].Click();
+        Assert.Equal("closed open", Triggers(cut));
         Assert.Equal("About", cut.Find("[data-slot=navigation-menu-viewport]").TextContent.Trim());
 
         cut.FindAll("[data-slot=navigation-menu-trigger]")[1].Click();
@@ -96,10 +114,9 @@
     }
 
     [Fact]
-    public void Without_a_viewport_the_panel_opens_under_its_own_item()
+    public void A_press_on_a_trigger_opens_its_panel_under_its_own_item()
     {
-        var cut = Render(@<BzNavigationMenu Viewport="false">@Menu()</BzNavigationMenu>);
-        Assert.Equal("false", cut.Find("[data-slot=navigation-menu]").GetAttribute("data-viewport"));
+        var cut = Render(@<BzNavigationMenu>@Menu()</BzNavigationMenu>);
 
         cut.FindAll("[data-slot=navigation-menu-trigger]")[0].Click();
 
@@ -126,18 +143,18 @@
     }
 
     [Fact]
-    public void A_menu_that_starts_open_shows_its_panel()
+    public void With_the_viewport_a_menu_that_starts_open_shows_its_panel_in_it()
     {
-        var cut = Render(@<BzNavigationMenu DefaultValue="company">@Menu()</BzNavigationMenu>);
+        var cut = Render(@<BzNavigationMenu DefaultValue="company" Viewport="true">@Menu()</BzNavigationMenu>);
 
         Assert.Equal("closed open", Triggers(cut));
         Assert.Equal("About", cut.Find("[data-slot=navigation-menu-viewport] [data-slot=navigation-menu-content]").TextContent.Trim());
     }
 
     [Fact]
-    public void Without_a_viewport_a_menu_that_starts_open_shows_its_panel_under_its_item()
+    public void A_menu_that_starts_open_shows_its_panel_under_its_item()
     {
-        var cut = Render(@<BzNavigationMenu DefaultValue="company" Viewport="false">@Menu()</BzNavigationMenu>);
+        var cut = Render(@<BzNavigationMenu DefaultValue="company">@Menu()</BzNavigationMenu>);
 
         Assert.Equal("About", cut.Find("li [data-slot=navigation-menu-content]").TextContent.Trim());
     }
