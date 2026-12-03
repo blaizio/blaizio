@@ -198,13 +198,15 @@
 
     private async Task RestoreFocusAsync()
     {
-        if (!_menu.Claimed) return;
+        // Opened again while this close was being finished: focus is the new opening's to place.
+        if (!_menu.Claimed || OpenedAgain) return;
         try
         {
             // Stranded-only, scoped to our own (closing) surface: a keyboard close restores the
             // trigger, but a dismissing click that already focused something else (a text input)
             // keeps the user's focus - yanking it back would steal it out of the field.
             var module = await JsModules.ImportAsync(Js, MenuModule);
+            if (OpenedAgain) return;
             await module.InvokeVoidAsync("focusTrigger", AnchorSelector, true, Element);
         }
         catch (JSDisconnectedException) { }

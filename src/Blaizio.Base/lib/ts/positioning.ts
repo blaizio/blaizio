@@ -29,6 +29,21 @@ interface PositionOptions {
   inline?: boolean;
 }
 
+/**
+ * Plays the entry animation from its start, as the surface is shown for the first time. The
+ * animation begins when the surface is rendered, hidden, and the first position lands after
+ * that: within the frame where .NET runs in the page, but a round trip later on a server
+ * circuit, by which time most of the fade and slide had played unseen and the surface popped in.
+ */
+function restartEntryAnimation(el: HTMLElement): void {
+  if (el.dataset.state === 'closed') return;
+  const name = getComputedStyle(el).animationName;
+  if (!name || name === 'none') return;
+  el.style.setProperty('animation', 'none');
+  void el.offsetWidth; // the style is applied before it is taken back, or nothing restarts
+  el.style.removeProperty('animation');
+}
+
 // The side the arrow sits on is opposite the placement side, so its tip points back at the anchor.
 const opposite = { top: 'bottom', right: 'left', bottom: 'top', left: 'right' } as const;
 
@@ -36,6 +51,7 @@ class Positioning {
   private cleanup: () => void;
   private side = '';
   private align = '';
+  private shown = false;
   private readonly arrowEl: HTMLElement | null;
   private readonly portal: { restore(): void } | null;
 
@@ -99,12 +115,26 @@ class Positioning {
     const { x, y, placement: resolved, middlewareData } =
       await computePosition(this.anchor, this.floating, { strategy: 'fixed', placement, middleware });
 
+    // floating-ui returns e.g. "top" or "top-start"; split into the side + align Blazor renders.
+    const [side, align = 'center'] = resolved.split('-');
+    const moved = side !== this.side || align !== this.align;
+    if (moved) {
+      // Blazor renders these two from the report below, which on a server circuit is a round
+      // trip away. Until then the surface carried the side it was ASKED for, and its entry
+      // animation is chosen by side: a submenu that had flipped to the left started sliding in
+      // from the left, then jumped to slide in from the right when the report came back. Written
+      // here as well, before the surface is shown; Blazor writes the same values afterwards.
+      this.floating.setAttribute('data-side', side);
+      this.floating.setAttribute('data-align', align);
+    }
+
     this.floating.style.left = `${Math.round(x)}px`;
     this.floating.style.top = `${Math.round(y)}px`;
     this.floating.style.visibility = 'visible';
-
-    // floating-ui returns e.g. "top" or "top-start"; split into the side + align Blazor renders.
-    const [side, align = 'center'] = resolved.split('-');
+    if (!this.shown) {
+      this.shown = true;
+      restartEntryAnimation(this.floating);
+    }
 
     if (this.arrowEl && middlewareData.arrow) {
       const { x: ax, y: ay } = middlewareData.arrow;
@@ -119,7 +149,7 @@ class Positioning {
       this.arrowEl.style.setProperty(staticSide, `${-poke}px`);
     }
 
-    if (side !== this.side || align !== this.align) {
+    if (moved) {
       this.side = side;
       this.align = align;
       void invokeDotNet(this.ref, 'OnPlaced', side, align);
@@ -215,7 +245,8 @@ class ItemAlignedPositioning {
     const item = this.selectedItem();
 
     // First pass decides the regime (fits vs. overflows) and the alignment line + any internal scroll.
-    if (!this.placed) {
+    const first = !this.placed;
+    if (first) {
       this.placed = true;
       if (item) {
         const maxHeight = viewportH - padding * 2;
@@ -247,6 +278,7 @@ class ItemAlignedPositioning {
     this.floating.style.top = `${Math.round(top)}px`;
     this.floating.style.left = `${Math.round(left)}px`;
     this.floating.style.visibility = 'visible';
+    if (first) restartEntryAnimation(this.floating);
   };
 
   dispose(): void {

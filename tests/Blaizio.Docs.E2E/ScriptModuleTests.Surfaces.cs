@@ -219,6 +219,62 @@ public sealed partial class ScriptModuleTests
         document.getElementById('fs-opener').focus();
         """;
 
+    [E2EFact]
+    public async Task Positioning_shows_a_flipped_surface_with_the_side_it_got_and_its_entry_from_the_start()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+        // The entry animation is the subject: with reduced motion the page gives it no duration.
+        await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.NoPreference });
+
+        var r = await RunAsync<JsonElement>(page,
+            """
+            const { createPositioning } = await load('positioning');
+            const style = document.createElement('style');
+            style.textContent = '@keyframes pos-entry { from { opacity: 0 } to { opacity: 1 } } #pos-late { animation: pos-entry 2s linear }';
+            document.head.append(style);
+            const host = document.createElement('div');
+            // No room below the anchor: the surface is asked for "bottom" and gets "top". It is
+            // rendered with the side it was asked for, as Blazor renders it before any report.
+            host.innerHTML =
+                '<button id="pos-low" style="position:fixed;left:400px;top:760px;width:60px;height:30px">anchor</button>' +
+                '<div id="pos-late" data-state="open" data-side="bottom" data-align="center" style="width:200px;height:120px;visibility:hidden;transition:none"></div>';
+            document.body.append(host);
+            const surface = host.querySelector('#pos-late');
+            const shownAs = [];
+            new MutationObserver(() => {
+                if (surface.style.visibility === 'visible' && shownAs.length === 0)
+                    shownAs.push(surface.getAttribute('data-side') + '/' + surface.getAttribute('data-align'));
+            }).observe(surface, { attributes: true, attributeFilter: ['style'] });
+
+            // On a server circuit the script is created a round trip after the surface was
+            // rendered: its entry animation has been running, unseen, all that time.
+            await sleep(500);
+            const playedUnseen = surface.getAnimations()[0].currentTime;
+            const ref = recorder();
+            const positioning = createPositioning('#pos-low', surface,
+                { side: 'bottom', align: 'center', sideOffset: 4, alignOffset: 0, collisionPadding: 8 }, ref);
+            await sleep(120);
+            const result = { shownAs, playedUnseen, playedSinceShown: surface.getAnimations()[0]?.currentTime ?? -1,
+                inlineAnimation: surface.style.animation, calls: ref.calls };
+            positioning.dispose();
+            host.remove();
+            style.remove();
+            return result;
+            """);
+
+        // The side it really got, from the first moment it could be seen. It used to carry the
+        // side it was asked for until the report had gone to .NET and come back as a render, and
+        // its entry (chosen by side) changed direction part way.
+        Assert.Equal("""["top/center"]""", r.GetProperty("shownAs").GetRawText());
+        Assert.Equal("""[["OnPlaced","top","center"]]""", r.GetProperty("calls").GetRawText());
+        // And the entry plays from its start once the surface is shown, not from wherever it had
+        // got to while hidden.
+        Assert.True(r.GetProperty("playedUnseen").GetDouble() > 400);
+        Assert.InRange(r.GetProperty("playedSinceShown").GetDouble(), 0, 350);
+        Assert.Equal("", r.GetProperty("inlineAnimation").GetString());
+    }
+
     private static Task<string> ActiveIdAsync(IPage page) =>
         page.EvaluateAsync<string>("() => document.activeElement?.id ?? ''");
 

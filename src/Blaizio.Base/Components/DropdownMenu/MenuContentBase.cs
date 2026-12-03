@@ -75,6 +75,13 @@ public abstract class MenuContentBase : FloatingSurfaceBase
     protected virtual bool RestoreFocusOnlyIfStranded => IsSubmenu;
 
     /// <summary>
+    /// <see langword="true"/> when this surface closed because its owner opened a sibling in its
+    /// place (a menubar switching menus). The sibling takes focus when its scripts arrive; until
+    /// then focus is nowhere, and a stranded-only restore would put it on this surface's trigger.
+    /// </summary>
+    private protected virtual bool FocusWentToSibling => false;
+
+    /// <summary>
     /// Render the surface in place instead of portaling it to the document body while open (the
     /// ts/positioning.js <c>inline</c> option). Defaults to <see cref="IsSubmenu"/>: a submenu must
     /// stay a DOM descendant of its (already portaled) parent surface so the root's outside-press
@@ -85,6 +92,9 @@ public abstract class MenuContentBase : FloatingSurfaceBase
 
     /// <summary>Closes the owning menu - invoked by the base only for the outside-dismiss callback.</summary>
     protected abstract override Task RequestCloseAsync();
+
+    /// <summary>The submenus directly inside this surface; the concrete <c>.razor</c> cascades it to them.</summary>
+    private protected MenuLevel Subs { get; } = new();
 
     // The instance of ts/menu.js: navigation, typeahead, and where focus goes on open.
     private readonly SurfaceScript _menu = new();
@@ -184,6 +194,42 @@ public abstract class MenuContentBase : FloatingSurfaceBase
     [JSInvokable]
     public Task OnSubCloseRequested() => RequestCloseAsync();
 
+    /// <summary>
+    /// Called by ts/menu.js when the pointer settles on one of this surface's sub-triggers: its
+    /// submenu opens after the hover delay. The script asks, not a <c>pointerenter</c> on the
+    /// trigger, because only the script knows the pointer is merely crossing the trigger on its
+    /// way to another submenu.
+    /// </summary>
+    /// <param name="anchorId">The sub-trigger's <c>data-bz-dropdown-menu-sub-anchor</c>.</param>
+    [JSInvokable]
+    public void OnSubHovered(string anchorId) => Subs.Find(anchorId)?.Hovered();
+
+    /// <summary>
+    /// Called by ts/menu.js when the highlight moves within this surface: every submenu of it
+    /// except the one named drops a pending hover-open and closes if it is open. Asked by this
+    /// surface's script because the submenu's own script may not exist yet: on a server circuit
+    /// it arrives several round trips after the submenu was asked to open.
+    /// </summary>
+    /// <param name="keepAnchorId">The sub-trigger the highlight is on now, or <see langword="null"/> when it is on no sub-trigger.</param>
+    /// <returns>
+    /// The ids of the submenus that are open all the same, joined by commas (empty when there is
+    /// none): a submenu whose state the app controls and keeps open. The script has shown every
+    /// submenu it reported as closed already, without waiting for this render, and shows those
+    /// open again.
+    /// </returns>
+    [JSInvokable]
+    public async Task<string> OnSubsLeft(string? keepAnchorId)
+    {
+        var stillOpen = new List<string>();
+        foreach (var (anchorId, sub) in Subs.AllBut(keepAnchorId))
+        {
+            await sub.LeftAsync();
+            if (sub.IsOpen) stillOpen.Add(anchorId);
+        }
+
+        return string.Join(',', stillOpen);
+    }
+
     private protected override async Task FinishCloseAsync()
     {
         // Positioning goes down FIRST: its dispose moves a portaled surface back to its placeholder,
@@ -207,7 +253,11 @@ public abstract class MenuContentBase : FloatingSurfaceBase
     {
         var byPointer = _dismissedByPointer;
         _dismissedByPointer = false;
-        if (!_menu.Claimed) return;
+        // Opened again while this close was being finished, or closed because its owner went on
+        // to a sibling (another menu of the bar): focus is theirs to place. Returned to the
+        // trigger from here, it left the surface the user is in, and lit a trigger whose menu
+        // is closed.
+        if (!_menu.Claimed || OpenedAgain || FocusWentToSibling) return;
         // A stranded-restore surface (submenu / menubar menu) dismissed by an outside PRESS leaves
         // focus where the press landed: returning it to the trigger would re-highlight a bar the user
         // just clicked away from. A keyboard dismiss (Escape) never sets the flag, so it still restores
@@ -222,6 +272,7 @@ public abstract class MenuContentBase : FloatingSurfaceBase
             // the user's focus. Submenus additionally skip entirely on pointer dismissal (above):
             // ts/menu.js owns their close-focus (trigger on ArrowLeft, hovered sibling on mouse-out).
             var module = await JsModules.ImportAsync(Js, MenuModule);
+            if (OpenedAgain || FocusWentToSibling) return;
             await module.InvokeVoidAsync("focusTrigger", AnchorSelector, true, Element);
         }
         catch (JSDisconnectedException) { }

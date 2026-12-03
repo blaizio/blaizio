@@ -8,6 +8,59 @@ lockstep under one version.
 
 ## Unreleased
 
+### Fixed
+- **Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): on a server circuit, moving the pointer
+  quickly over a menu with submenus could leave the item under the pointer without its highlight,
+  and a sub-trigger lit with its submenu open beside a menu the pointer had moved on in. Three
+  causes, all in how a submenu follows the pointer:
+  - A submenu's script is created several round trips after the submenu is asked to open. Arriving
+    late, it took its opening focus anyway, off the item the pointer had gone on to, and then
+    waited for focus to leave it before closing, which never came. A submenu now takes its opening
+    focus only from its own trigger, or when focus is nowhere.
+  - Only that same script closed a submenu when the highlight moved to a sibling, so a submenu
+    whose script had not arrived yet stayed open. The menu the sub-trigger sits in now reports the
+    highlight moving on (`OnSubsLeft`), by the pointer or the keyboard, and the submenu closes or
+    drops its pending open whether its own script exists or not.
+  - A sub-trigger opened its submenu from a `pointerenter` of its own, which fires even while the
+    highlight holds still because the pointer is crossing that trigger on its way to another open
+    submenu: the second opened beside the first. The menu's script now asks for the submenu
+    (`OnSubHovered`) when the highlight lands on the trigger, so it respects that grace.
+    `BaseDropdownMenuSubTrigger` no longer handles `pointerenter` and `pointerleave`.
+- **Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): on a server circuit the picture no
+  longer waits for the server when the pointer leaves a sub-trigger. The trigger lost its open
+  highlight, and its panel left the screen, only once the close had been rendered: for a round
+  trip or more two rows were lit, the old one and the one under the pointer. And a submenu the
+  pointer had only brushed past could still open afterwards, when its request was ahead of the
+  word that it was left. The menu's script now shows a left submenu closed in the same frame
+  (trigger and panel), does not show one that opens after it was left, and tells .NET, which
+  answers with any submenu the app keeps open so that one is shown again.
+- **Positioning** (Blaizio.Base; every anchored surface: menus, submenus, Popover, Tooltip, Hover
+  Card, Select): on a server circuit a surface that flipped to the other side came in crooked. It
+  was rendered with the side it was asked for, and `data-side` only changed once the script's
+  report had gone to .NET and come back as a render, a round trip later. The entry animation is
+  chosen by side, so a submenu that opened to the left started sliding in from the left and then
+  jumped to slide in from the right: it showed over its parent menu and moved back. The script now
+  writes `data-side` and `data-align` itself as it places the surface, before the surface is
+  shown. And the entry animation starts when the surface is shown: it used to start with the
+  render, hidden, so after a round trip most of the fade and slide had played unseen and the
+  surface popped in.
+- **Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): a pointer that stops on an item while
+  crossing towards an open submenu gets its highlight when the 300 ms grace ends. It used to stay
+  unlit until the pointer moved again.
+- **Dropdown Menu, Context Menu, Menubar, Select** (Blaizio.Base): on a server circuit, a surface
+  opened again while its close was still being finished stayed open with no script: no highlight
+  under the pointer, no keys, no dismissal by a press outside. Giving the scripts back takes a few
+  round trips there, and the pointer coming back to a menu of a bar, or to a submenu's trigger,
+  within that time was enough. The render that opened the surface again found most scripts still
+  claimed and created none; they were released after it. The close now ends with one more render
+  when the surface is open again, which claims what is missing, and it no longer returns focus to
+  the trigger in that case (that took focus out of the menu the user was in).
+- **Menubar** (Blaizio.Base): sweeping the pointer along the bar no longer leaves a trigger lit
+  beside the menu that is open. A menu's script created after the bar had gone on to the next menu
+  placed its opening focus in a surface that was closing; focus fell to the page with it and was
+  then returned to that menu's trigger. A surface that is closing takes no opening focus, and a
+  menu that closed because the bar switched to another one leaves focus to that one.
+
 ## 0.3.7 - 2026-12-01
 
 One fix for apps on a server circuit: a menu, popover or dialog removed while it was still opening

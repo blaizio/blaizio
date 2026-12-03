@@ -250,8 +250,28 @@ public abstract class PresenceSurfaceBase : BzComponentBase, IAsyncDisposable
         Present = false;
         Closing = false;
         await FinishCloseAsync();
+
+        // Opened again while its scripts were being given back: on a server circuit that takes
+        // a few round trips, and the pointer coming back to a menu of a bar (or to a submenu's
+        // trigger) is enough. The render that opened it found most of them still claimed and
+        // created nothing; they were released after it. Left there, the surface stayed open with
+        // no script at all: no highlight, no keys, no dismissal, no way to close. One more render
+        // claims whatever is missing for the surface that is there now.
+        if (Present)
+        {
+            StateHasChanged();
+            return;
+        }
+
         await OnClosedAsync();
     }
+
+    /// <summary>
+    /// True when the surface was opened again while its close was being finished. Focus is then
+    /// the new opening's to place: a teardown that returns it to the trigger would take it out
+    /// of the surface the user is in.
+    /// </summary>
+    private protected bool OpenedAgain => Present;
 
     /// <summary>
     /// Releases the scripts and renders the surface away. The scripts go first: one of them may

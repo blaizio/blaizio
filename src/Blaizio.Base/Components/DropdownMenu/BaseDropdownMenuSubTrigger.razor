@@ -6,6 +6,11 @@
     data-bz-dropdown-menu-sub-anchor hook the sub-content positions against. Opens on hover, on the
     inline-end Arrow key (ArrowRight in LTR / ArrowLeft in RTL), and on activation (click / Enter /
     Space). It never closes the menu - it only opens its child level.
+
+    The hover has no handler here. ts/menu.js on the surface this item sits in moves the highlight,
+    and it reports the pointer settling on this trigger (and moving on from it) by the anchor id:
+    a pointerenter handled here opened this submenu while the pointer was only crossing the trigger
+    on its way to a sibling's open submenu, leaving two open and two rows lit.
 *@
 
 <BasePrimitive Element="div" Attributes="BuildAttributes()" ChildContent="@ChildContent" />
@@ -33,8 +38,6 @@
             .Aria("controls", Sub?.ContentId)
             .Data("state", open ? "open" : "closed")
             .On("onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnClickAsync))
-            .On("onpointerenter", EventCallback.Factory.Create(this, OnPointerEnterAsync))
-            .On("onpointerleave", EventCallback.Factory.Create(this, OnPointerLeaveAsync))
             .On("onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync));
 
         if (Disabled) props.Aria("disabled", true).Data("disabled", "");
@@ -45,15 +48,6 @@
     // Activation (mouse click, or Enter / Space synthesized by ts/menu.js) opens and dives in.
     private Task OnClickAsync() =>
         Disabled || Sub is null ? Task.CompletedTask : Sub.RequestOpen.InvokeAsync(MenuFocusIntent.First);
-
-    // Hover opens after a short delay; ts/menu.js's safe triangle then keeps it open while the pointer
-    // crosses to the panel, and closes it (focus-out) once the pointer settles on a sibling instead.
-    private Task OnPointerEnterAsync() =>
-        Disabled || Sub is null ? Task.CompletedTask : Sub.ScheduleOpen.InvokeAsync();
-
-    // Leaving before the delay elapses cancels the pending open (a pointer just brushing past).
-    private Task OnPointerLeaveAsync() =>
-        Sub is null ? Task.CompletedTask : Sub.CancelOpen.InvokeAsync();
 
     private Task OnKeyDownAsync(KeyboardEventArgs e)
     {
