@@ -83,6 +83,14 @@ public class NavigationMenuRenderTests : BunitContext
         Render<BaseNavigationMenu>(ps => ps.Add(x => x.Viewport, viewport).AddChildContent(Item("a")));
 
     [Fact]
+    public void Each_content_drops_under_its_own_item_unless_the_viewport_is_asked_for()
+    {
+        var cut = Render<BaseNavigationMenu>(ps => ps.AddChildContent(Item("a")));
+
+        Assert.Equal("false", cut.Find("[data-slot=navigation-menu]").GetAttribute("data-viewport"));
+    }
+
+    [Fact]
     public void Renders_root_and_trigger_closed()
     {
         var cut = Render();
