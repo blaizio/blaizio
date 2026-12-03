@@ -8,6 +8,13 @@ lockstep under one version.
 
 ## Unreleased
 
+## 0.3.8 - 2026-12-03
+
+Menus on a server circuit follow the pointer at once, and a Navigation Menu opens each panel under
+its own trigger. Update the tool (`dotnet tool update -g Blaizio.Cli`), then run `blaizio update`.
+One default changed: a Navigation Menu that should keep its one shared panel needs
+`Viewport="true"`.
+
 ### Changed
 - **Navigation Menu**: each panel now opens under its own trigger by default. `Viewport`, on
   `BzNavigationMenu` and `BaseNavigationMenu`, used to default to `true`: every panel showed in
