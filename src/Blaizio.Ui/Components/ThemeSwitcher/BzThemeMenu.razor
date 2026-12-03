@@ -14,17 +14,17 @@
 <BzDropdownMenuRadioGroup Value="@(IsKnown ? Theme : null)" ValueChanged="@(v => SetThemeAsync(v))" @attributes="Attributes">
     <BzDropdownMenuRadioItem Value="light">
         <BzIcon Icon="@BzGlyphs.Sun" />
-        <span>Light</span>
+        <span>@LightLabel</span>
     </BzDropdownMenuRadioItem>
     <BzDropdownMenuRadioItem Value="dark">
         <BzIcon Icon="@BzGlyphs.Moon" />
-        <span>Dark</span>
+        <span>@DarkLabel</span>
     </BzDropdownMenuRadioItem>
     @if (ShowSystem)
     {
         <BzDropdownMenuRadioItem Value="system">
             <BzIcon Icon="@BzGlyphs.DeviceDesktop" />
-            <span>System</span>
+            <span>@SystemLabel</span>
         </BzDropdownMenuRadioItem>
     }
 </BzDropdownMenuRadioGroup>
@@ -32,6 +32,15 @@
 @code {
     /// <summary>Show the "system" (follow the OS) option. Defaults to <see langword="true"/>.</summary>
     [Parameter] public bool ShowSystem { get; set; } = true;
+
+    /// <summary>Text of the light choice. Defaults to "Light".</summary>
+    [Parameter] public string LightLabel { get; set; } = "Light";
+
+    /// <summary>Text of the dark choice. Defaults to "Dark".</summary>
+    [Parameter] public string DarkLabel { get; set; } = "Dark";
+
+    /// <summary>Text of the follow-the-OS choice. Defaults to "System".</summary>
+    [Parameter] public string SystemLabel { get; set; } = "System";
 
     /// <summary>Any other attributes, forwarded to the group element.</summary>
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }

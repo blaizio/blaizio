@@ -9,6 +9,10 @@ lockstep under one version.
 ## Unreleased
 
 ### Added
+- **Theme Switcher**: the text of every choice can be replaced. `BzThemeMenu` takes `LightLabel`,
+  `DarkLabel` and `SystemLabel` (defaults "Light", "Dark", "System"); `BzThemeSwitcher` takes the
+  same three for the accessible names of its buttons (defaults "Light theme", "Dark theme",
+  "System theme") and `Label` for the group (default "Theme"). They were fixed English before.
 - **Theme service** (Blaizio.Base): `IThemeService.LastKnownTheme` and
   `LastKnownResolvedTheme`, the theme as the service last saw it, readable without asking the
   browser (`null` until it has seen one). Both have a default on the interface, so an
