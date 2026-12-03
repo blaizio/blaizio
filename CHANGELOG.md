@@ -8,6 +8,13 @@ lockstep under one version.
 
 ## Unreleased
 
+## 0.3.9 - 2026-12-03
+
+A theme control shows the saved choice in its first frame, where it used to mark "System" for a
+moment, and the texts of the theme controls can be replaced. Update the tool
+(`dotnet tool update -g Blaizio.Cli`), then run `blaizio update`. The updated theme controls need
+Blaizio.Base 0.3.9.
+
 ### Added
 - **Theme Switcher**: the text of every choice can be replaced. `BzThemeMenu` takes `LightLabel`,
   `DarkLabel` and `SystemLabel` (defaults "Light", "Dark", "System"); `BzThemeSwitcher` takes the
