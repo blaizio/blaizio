@@ -370,7 +370,8 @@ public class DropdownMenuRenderTests : BunitContext
         var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(items)));
 
         // Hovering the sub-trigger starts the delayed open, the timer the removed level used to re-cancel.
-        cut.Find("[data-bz-dropdown-menu-sub-anchor]").TriggerEvent("onpointerenter", new PointerEventArgs());
+        var anchor = cut.Find("[data-bz-dropdown-menu-sub-anchor]").GetAttribute("data-bz-dropdown-menu-sub-anchor")!;
+        await cut.InvokeAsync(() => cut.FindComponent<BaseDropdownMenuContent>().Instance.OnSubHovered(anchor));
         var subContent = cut.FindComponent<BaseDropdownMenuSubContent>().Instance;
 
         // The menu closes and finishes its exit: the whole level, submenu included, is removed.
@@ -383,5 +384,157 @@ public class DropdownMenuRenderTests : BunitContext
         await cut.InvokeAsync(() => subContent.OnSubCloseRequested());
 
         Assert.Equal(changesBefore, subOpenChanges);
+    }
+
+    // ---- submenus, as the surface's script reports the pointer ----
+
+    // A menu with two submenus side by side, "Theme" and "Language".
+    private static RenderFragment TwoSubs(int openDelay) => b =>
+    {
+        foreach (var (name, seq) in new[] { ("Theme", 0), ("Language", 10) })
+        {
+            b.OpenComponent<BaseDropdownMenuSub>(seq);
+            b.AddComponentParameter(seq + 1, nameof(BaseDropdownMenuSub.OpenDelay), (int?)openDelay);
+            b.AddComponentParameter(seq + 2, nameof(BaseDropdownMenuSub.ChildContent), (RenderFragment)(s =>
+            {
+                s.OpenComponent<BaseDropdownMenuSubTrigger>(0);
+                s.AddComponentParameter(1, nameof(BaseDropdownMenuSubTrigger.ChildContent), (RenderFragment)(x => x.AddContent(0, name)));
+                s.CloseComponent();
+                s.OpenComponent<BaseDropdownMenuSubContent>(2);
+                s.AddComponentParameter(3, nameof(BaseDropdownMenuSubContent.ChildContent), Item(name + " option"));
+                s.CloseComponent();
+            }));
+            b.CloseComponent();
+        }
+    };
+
+    private static string[] Anchors(IRenderedComponent<BaseDropdownMenu> cut) =>
+        [.. cut.FindAll("[data-bz-dropdown-menu-sub-anchor]").Select(t => t.GetAttribute("data-bz-dropdown-menu-sub-anchor")!)];
+
+    private static string[] Expanded(IRenderedComponent<BaseDropdownMenu> cut) =>
+        [.. cut.FindAll("[data-bz-dropdown-menu-sub-anchor]").Select(t => t.GetAttribute("aria-expanded")!)];
+
+    private static BaseDropdownMenuContent Root(IRenderedComponent<BaseDropdownMenu> cut) =>
+        cut.FindComponent<BaseDropdownMenuContent>().Instance;
+
+    [Fact]
+    public async Task The_pointer_settling_on_a_sub_trigger_opens_its_submenu_after_the_delay()
+    {
+        var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(TwoSubs(openDelay: 1))));
+        var anchors = Anchors(cut);
+
+        await cut.InvokeAsync(() => Root(cut).OnSubHovered(anchors[1]));
+
+        cut.WaitForAssertion(() => Assert.Equal(["false", "true"], Expanded(cut)));
+    }
+
+    [Fact]
+    public async Task A_sub_trigger_takes_the_hover_from_its_surface_and_not_from_a_pointer_event_of_its_own()
+    {
+        // The surface's script knows the pointer is only crossing a trigger on its way to another
+        // submenu; a pointerenter handled by the trigger opened a second submenu beside the first.
+        var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(TwoSubs(openDelay: 1))));
+
+        await Assert.ThrowsAsync<MissingEventHandlerException>(() =>
+            cut.Find("[data-bz-dropdown-menu-sub-anchor]").TriggerEventAsync("onpointerenter", new PointerEventArgs()));
+    }
+
+    [Fact]
+    public async Task The_highlight_moving_on_closes_the_other_submenus_of_the_level()
+    {
+        var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(TwoSubs(openDelay: 60_000))));
+        var anchors = Anchors(cut);
+        cut.FindAll("[data-bz-dropdown-menu-sub-anchor]")[0].Click();
+        Assert.Equal(["true", "false"], Expanded(cut));
+
+        // Onto the open submenu's own trigger: nothing of this level has been left.
+        await cut.InvokeAsync(() => Root(cut).OnSubsLeft(anchors[0]));
+        Assert.Equal(["true", "false"], Expanded(cut));
+
+        // Onto the other sub-trigger: the open one closes, whether or not its panel's script exists.
+        await cut.InvokeAsync(() => Root(cut).OnSubsLeft(anchors[1]));
+        Assert.Equal(["false", "false"], Expanded(cut));
+        Assert.Equal("closed", cut.FindAll("[role=menu]")[1].GetAttribute("data-state"));
+
+        // Onto a plain item, a label, or out of the menu: no sub-trigger is kept.
+        cut.FindAll("[data-bz-dropdown-menu-sub-anchor]")[1].Click();
+        Assert.Equal(["false", "true"], Expanded(cut));
+        await cut.InvokeAsync(() => Root(cut).OnSubsLeft(null));
+        Assert.Equal(["false", "false"], Expanded(cut));
+    }
+
+    [Fact]
+    public async Task The_highlight_moving_on_before_the_delay_is_over_leaves_the_submenu_closed()
+    {
+        var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(TwoSubs(openDelay: 40))));
+        var anchors = Anchors(cut);
+
+        // The pointer brushes past "Theme" and rests on "Language".
+        await cut.InvokeAsync(() => Root(cut).OnSubHovered(anchors[0]));
+        await cut.InvokeAsync(() => Root(cut).OnSubsLeft(anchors[1]));
+        await cut.InvokeAsync(() => Root(cut).OnSubHovered(anchors[1]));
+
+        cut.WaitForAssertion(() => Assert.Equal(["false", "true"], Expanded(cut)));
+        await Task.Delay(120); // well past the delay of the first trigger
+        Assert.Equal(["false", "true"], Expanded(cut));
+    }
+
+    [Fact]
+    public async Task A_report_about_a_submenu_that_is_gone_is_ignored()
+    {
+        var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(TwoSubs(openDelay: 1))));
+        var root = Root(cut);
+
+        await cut.InvokeAsync(() => root.OnSubHovered("dropdown-menu-sub-gone"));
+        await cut.InvokeAsync(() => root.OnSubsLeft("dropdown-menu-sub-gone"));
+
+        Assert.Equal(["false", "false"], Expanded(cut));
+    }
+
+    [Fact]
+    public async Task The_surface_answers_with_the_submenus_that_stayed_open()
+    {
+        // The script shows a submenu closed the moment the highlight leaves it, without waiting
+        // for the render. One the app controls and keeps open has to be shown open again, so the
+        // answer names it.
+        RenderFragment Sub(string name, bool controlled) => b =>
+        {
+            b.OpenComponent<BaseDropdownMenuSub>(0);
+            if (controlled)
+            {
+                b.AddComponentParameter(1, nameof(BaseDropdownMenuSub.Open), (bool?)true);
+                b.AddComponentParameter(2, nameof(BaseDropdownMenuSub.OpenChanged), EventCallback.Factory.Create<bool>(this, _ => { }));
+            }
+
+            b.AddComponentParameter(3, nameof(BaseDropdownMenuSub.ChildContent), (RenderFragment)(s =>
+            {
+                s.OpenComponent<BaseDropdownMenuSubTrigger>(0);
+                s.AddComponentParameter(1, nameof(BaseDropdownMenuSubTrigger.ChildContent), (RenderFragment)(x => x.AddContent(0, name)));
+                s.CloseComponent();
+                s.OpenComponent<BaseDropdownMenuSubContent>(2);
+                s.AddComponentParameter(3, nameof(BaseDropdownMenuSubContent.ChildContent), Item(name + " option"));
+                s.CloseComponent();
+            }));
+            b.CloseComponent();
+        };
+        RenderFragment both = b =>
+        {
+            b.OpenRegion(0);
+            Sub("Pinned", controlled: true)(b);
+            b.CloseRegion();
+            b.OpenRegion(1);
+            Sub("Plain", controlled: false)(b);
+            b.CloseRegion();
+        };
+        var cut = Render<BaseDropdownMenu>(p => p.Add(x => x.Open, true).AddChildContent(Body(both)));
+        var anchors = Anchors(cut);
+        cut.FindAll("[data-bz-dropdown-menu-sub-anchor]")[1].Click();
+        Assert.Equal(["true", "true"], Expanded(cut));
+
+        var stillOpen = await cut.InvokeAsync(() => Root(cut).OnSubsLeft(null));
+
+        Assert.Equal(anchors[0], stillOpen);
+        Assert.Equal(["true", "false"], Expanded(cut));
+        Assert.Equal("", await cut.InvokeAsync(() => Root(cut).OnSubsLeft(anchors[0])));
     }
 }

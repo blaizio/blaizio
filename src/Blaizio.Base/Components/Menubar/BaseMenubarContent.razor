@@ -17,7 +17,7 @@
                      OnCloseAutoFocus="SuppressAutoFocus"
                      Attributes="BuildAttributes()"
                      ElementRefCaptured="@CaptureElement">
-        @ChildContent
+        <CascadingValue Value="@Subs" IsFixed="true">@ChildContent</CascadingValue>
     </BaseFocusScope>
 }
 
@@ -51,12 +51,18 @@
 
     [CascadingParameter] private DropdownMenuContext? Menu { get; set; }
 
+    // The bar's open slot. While this menu is closed, a value in it is another menu of the bar.
+    [CascadingParameter] private MenubarContext? Bar { get; set; }
+
     protected override bool IsOpen => Menu?.Open ?? false;
     protected override MenuFocusIntent FocusIntent => Menu?.FocusIntent ?? MenuFocusIntent.None;
     protected override string AnchorSelector => $"[data-bz-dropdown-menu-anchor='{Menu?.AnchorId}']";
     protected override bool Dismissable => true;
     // Switching menus closes this one while the sibling takes focus - don't pull focus back here.
     protected override bool RestoreFocusOnlyIfStranded => true;
+    // The bar went on to another menu: that one takes focus when its scripts arrive. Until then
+    // focus is on the page, and returning it here lit this menu's trigger beside the open one.
+    private protected override bool FocusWentToSibling => !IsOpen && !string.IsNullOrEmpty(Bar?.Value);
     protected override bool RenderInline => Inline;
     protected override Side PreferredSide => Side;
     protected override Align PreferredAlign => Align;

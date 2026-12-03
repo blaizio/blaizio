@@ -16,6 +16,13 @@
  * A submenu otherwise closes when focus leaves it for anything but its own trigger (the pointer
  * landing on a real sibling), routed to C# RequestClose through the surface's .NET ref.
  *
+ * The level a sub-trigger sits in decides when its submenu opens on hover and when it has been left
+ * (OnSubHovered / OnSubsLeft). Both follow the highlight, which is only ever moved here, so they
+ * respect the safe triangle; and neither waits for the submenu's own instance, which on a server
+ * circuit arrives several round trips after the submenu was asked to open. Left to that instance
+ * alone, a submenu the pointer had already moved on from was never closed, and its late opening
+ * focus pulled the highlight off the item the pointer was now resting on.
+ *
  * Deliberately NOT handled here, so they reach the surface's own C# handlers: ArrowRight (open a
  * submenu) on a sub-trigger, and Escape / Tab dismissal.
  *
@@ -65,6 +72,8 @@ const SURFACE_SELECTOR = '[data-bz-menu-content]';
 // aria-controls. (The root trigger has it too but lives outside any content surface, so the
 // closest-surface guard below skips it.)
 const SUB_TRIGGER_SELECTOR = '[aria-haspopup="menu"]';
+// What a sub-trigger is known by on the .NET side (BaseDropdownMenuSub's id).
+const SUB_ANCHOR_ATTRIBUTE = 'data-bz-dropdown-menu-sub-anchor';
 
 /** Ray-casting point-in-polygon test, for the safe-triangle hit test. */
 function isPointInPolygon(point: Point, polygon: Point[]): boolean {
@@ -95,6 +104,26 @@ class Menu {
   private lastPointerX = 0;
   private graceIntent: GraceIntent | null = null;
   private graceTimer = 0;
+  // Where the mouse last was over this surface or a submenu inside it; null once it has left.
+  private lastPointer: Point | null = null;
+
+  // This level's own submenus. hoveredTrigger is the sub-trigger the pointer is resting on (asked
+  // to open once per visit). inPlay holds the sub-triggers whose submenu may be open or on its way
+  // (asked for by the pointer, a click or a key), so the next move of the highlight has something
+  // to report. left holds the ones the highlight has moved on from and .NET has not answered for
+  // yet, each with the number of the report it is waiting on: their submenu is shown closed
+  // whatever arrives from the server in the meantime.
+  private hoveredTrigger: HTMLElement | null = null;
+  private readonly inPlay = new Set<HTMLElement>();
+  private readonly left = new Map<HTMLElement, number>();
+  private leaveCount = 0;
+  // Submenu panels this level took out of the picture itself, and the timers that do so once a
+  // panel's exit animation has played.
+  private readonly hiddenPanels = new Set<HTMLElement>();
+  private readonly hideTimers = new Map<HTMLElement, number>();
+  private readonly subObserver: MutationObserver;
+  // Set while this instance places its own opening focus: that is not the user moving on.
+  private placingFocus = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -105,11 +134,18 @@ class Menu {
     this.container.addEventListener('pointermove', this.onPointerMove);
     this.container.addEventListener('pointerleave', this.onPointerLeave);
     this.container.addEventListener('pointerout', this.onPointerOut);
+    this.container.addEventListener('focusin', this.onLevelFocusIn);
+    this.container.addEventListener('click', this.onClick);
     // Only a submenu self-closes when focus moves away; the root is dismissed by its own layer /
     // Escape / Tab. The listener is on the document, not this surface: the focus often moves to a
     // sibling in the PARENT menu (a DOM ancestor's child, never inside this surface), so a
     // surface-scoped listener would miss it.
     if (this.options.isSubmenu) document.addEventListener('focusin', this.onFocusIn);
+
+    // What the server renders for our sub-triggers arrives a round trip or more after the pointer
+    // decided: see onSubRendered.
+    this.subObserver = new MutationObserver(this.onSubRendered);
+    this.subObserver.observe(this.container, { subtree: true, attributes: true, attributeFilter: ['aria-expanded'] });
 
     this.focusWhenReady();
   }
@@ -130,9 +166,23 @@ class Menu {
   private focusWhenReady = (attemptsLeft = 30): void => {
     if (!this.container.isConnected || this.focusSettled) return;
 
+    // Created for a surface that is on its way out already (the bar went on to another menu, the
+    // pointer left the submenu's trigger, all before this instance arrived): it has no opening
+    // focus to place. Placed anyway, focus went into a surface about to be removed, fell to the
+    // page with it, and was then "returned" to that surface's trigger, which lit beside the menu
+    // that is open. Not settled: opened again, refocus() places it.
+    if (this.container.dataset.state === 'closed') return;
+
     if (!this.container.contains(document.activeElement)) {
+      // The user went on while this submenu was on its way here: leave the highlight where it is.
+      if (this.focusMovedOn()) {
+        this.focusSettled = true;
+        return;
+      }
       const target = this.initialTarget() ?? (attemptsLeft === 0 ? this.container : null);
+      this.placingFocus = true;
       target?.focus({ preventScroll: true });
+      this.placingFocus = false;
     }
 
     // The instant focus is inside (the item we placed, the surface, or a submenu the user opened),
@@ -164,6 +214,21 @@ class Menu {
     this.focusSettled = false;
     this.focusWhenReady();
   };
+
+  /**
+   * A submenu takes its opening focus from its trigger, or from nowhere (focus fell to the page).
+   * Focus anywhere else was put there after the submenu was asked to open: a sibling the pointer
+   * went on to, the parent surface the pointer left for a label. On a server circuit this instance
+   * is created several round trips after that, and taking focus then left the item under the
+   * pointer without its highlight and this submenu open beside a menu the user had moved on in.
+   */
+  private focusMovedOn(): boolean {
+    if (!this.options.isSubmenu) return false;
+    const active = document.activeElement;
+    if (!active || active === document.body) return false;
+    const trigger = this.trigger();
+    return !(trigger && trigger.contains(active));
+  }
 
   /** The element the opening focus should land on, or null while the items haven't rendered yet. */
   private initialTarget(): HTMLElement | null {
@@ -208,6 +273,9 @@ class Menu {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     // A nested submenu (a descendant surface) owns its own keys; ignore unless focus is at our level.
     if (!this.focusIsHere) return;
+    // A key on a sub-trigger may open its submenu, from C# and so not seen here until it renders.
+    const keyed = this.currentItem();
+    if (keyed?.matches(SUB_TRIGGER_SELECTOR)) this.inPlay.add(keyed);
 
     // The inline-start arrow closes a submenu and steps back to its trigger. Done here (not C#) so
     // the trigger refocuses synchronously (no highlight blink) and the key is consumed before it
@@ -282,6 +350,7 @@ class Menu {
   private onPointerMove = (event: PointerEvent): void => {
     if (event.pointerType !== 'mouse') return;
     this.trackPointerDirection(event);
+    this.lastPointer = { x: event.clientX, y: event.clientY };
 
     // While the pointer sweeps toward an open submenu, freeze the highlight where it is: don't move it
     // onto the items being crossed, and don't clear it off the sub-trigger either (that would pull
@@ -289,7 +358,12 @@ class Menu {
     // hovering resumes.
     if (this.isPointerMovingToSubmenu(event)) return;
 
-    const item = (event.target as HTMLElement | null)?.closest<HTMLElement>(ITEM_SELECTOR);
+    this.hover(event.target as HTMLElement | null);
+  };
+
+  /** Put the highlight where the pointer is: on the item under it, or off every item. */
+  private hover(target: HTMLElement | null): void {
+    const item = target?.closest<HTMLElement>(ITEM_SELECTOR);
     const ownItem =
       item && item.closest(SURFACE_SELECTOR) === this.container && !this.isDisabled(item) ? item : null;
 
@@ -298,6 +372,7 @@ class Menu {
       // focus() takes it off the previous item atomically, so the highlight never blinks off in between.
       this.cancelClear();
       if (ownItem !== document.activeElement) ownItem.focus({ preventScroll: true });
+      this.hoverSubTrigger(ownItem);
       return;
     }
 
@@ -306,6 +381,181 @@ class Menu {
     // sweeping ACROSS a separator or inter-group gap toward another item never blinks the highlight off
     // (the landing cancels the pending clear); only RESTING on a non-item actually drops it.
     this.scheduleClear();
+  }
+
+  /**
+   * The pointer is resting on one of our items. When that is a sub-trigger whose submenu is closed,
+   * ask for it to open, once per visit (the hover delay runs in C#). Asked from here, not from a
+   * pointerenter on the trigger, because only this module knows the pointer is merely crossing the
+   * trigger on its way to another submenu: that one stayed open and this one opened beside it.
+   */
+  private hoverSubTrigger(item: HTMLElement): void {
+    const trigger = item.matches(SUB_TRIGGER_SELECTOR) ? item : null;
+    if (trigger === this.hoveredTrigger) return;
+    this.hoveredTrigger = trigger;
+    const anchor = trigger?.getAttribute(SUB_ANCHOR_ATTRIBUTE);
+    if (!trigger || !anchor || trigger.getAttribute('aria-expanded') === 'true') return;
+    this.inPlay.add(trigger);
+    void invokeDotNet(this.ref, 'OnSubHovered', anchor);
+  }
+
+  /**
+   * Focus landed on this level: one of our items, or the surface itself (the pointer on a label or
+   * gone from the menu). Every submenu of this level but the one the focused sub-trigger owns has
+   * been left: a pending hover-open is dropped and an open one closes. Decided here and not only by
+   * the submenu's own instance (onFocusIn), which may not exist yet when focus moves on.
+   */
+  private onLevelFocusIn = (event: FocusEvent): void => {
+    if (this.placingFocus) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.closest(SURFACE_SELECTOR) !== this.container) return;
+    const item = target.closest<HTMLElement>(ITEM_SELECTOR);
+    this.leaveSubs(item?.matches(SUB_TRIGGER_SELECTOR) ? item : null);
+  };
+
+  /**
+   * The highlight is on <code>keep</code> (a sub-trigger of this level) or on no sub-trigger. Every
+   * other submenu of the level that is open or on its way has been left. It is shown closed HERE,
+   * at once, and .NET is told. Waiting for the server to render the close left the old trigger lit
+   * beside the row now under the pointer, and its panel on screen, for as long as the circuit
+   * takes to answer: a moment on a fast link, a visible second highlight on a slow one.
+   */
+  private leaveSubs(keep: HTMLElement | null): void {
+    if (this.hoveredTrigger !== keep) this.hoveredTrigger = null;
+    if (keep) this.left.delete(keep);
+    const leaving = this.ownSubTriggers().filter(
+      (trigger) => trigger !== keep && (this.inPlay.has(trigger) || trigger.getAttribute('aria-expanded') === 'true'),
+    );
+    // With no one to tell (a surface created without its .NET reference), nothing would ever
+    // close or reopen the submenu to match: the picture stays the server's.
+    if (leaving.length === 0 || !this.ref) return;
+
+    const report = ++this.leaveCount;
+    for (const trigger of leaving) {
+      this.inPlay.delete(trigger);
+      this.left.set(trigger, report);
+      this.showClosed(trigger, false);
+    }
+    this.reportLeft(keep, leaving, report);
+  }
+
+  /**
+   * Tells .NET which submenus were left. It answers with the ones that are open all the same (a
+   * submenu whose state the app controls and keeps open): those are shown open again. The others
+   * are closed for certain once the answer is here, whatever was still on its way before it.
+   */
+  private reportLeft(keep: HTMLElement | null, leaving: HTMLElement[], report: number): void {
+    void invokeDotNet(this.ref, 'OnSubsLeft', keep?.getAttribute(SUB_ANCHOR_ATTRIBUTE) ?? null).then((answer) => {
+      const stillOpen = typeof answer === 'string' && answer !== '' ? answer.split(',') : [];
+      for (const trigger of leaving) {
+        // Left again since (a later report is out for it), or the highlight came back to it.
+        if (this.left.get(trigger) !== report) continue;
+        this.left.delete(trigger);
+        if (trigger.isConnected && stillOpen.includes(trigger.getAttribute(SUB_ANCHOR_ATTRIBUTE) ?? '')) {
+          this.showOpen(trigger);
+        }
+      }
+    });
+  }
+
+  /**
+   * The server rendered one of our sub-triggers open. For one the highlight has moved on from,
+   * that render is late news: the submenu was asked for, the pointer went on, and the request to
+   * drop it is still on its way (or the hover delay ran out first on a busy circuit). Shown, it
+   * lit a second row and put a panel on screen beside a menu the user had left it in. It is shown
+   * closed before the frame is painted, and .NET is told again in case nothing is on its way.
+   * A sub-trigger that opens while it has the highlight gets back a panel this level had hidden.
+   */
+  private onSubRendered = (records: MutationRecord[]): void => {
+    let late = false;
+    for (const record of records) {
+      const trigger = record.target as HTMLElement;
+      if (trigger.getAttribute('aria-expanded') !== 'true' || !this.isOwnSubTrigger(trigger)) continue;
+      if (this.left.has(trigger)) {
+        this.showClosed(trigger, true);
+        late = true;
+      } else {
+        this.reveal(trigger);
+      }
+    }
+    if (!late) return;
+    const current = this.currentItem();
+    const keep = current?.matches(SUB_TRIGGER_SELECTOR) ? current : null;
+    void invokeDotNet(this.ref, 'OnSubsLeft', keep?.getAttribute(SUB_ANCHOR_ATTRIBUTE) ?? null);
+  };
+
+  private isOwnSubTrigger(el: HTMLElement): boolean {
+    return el.matches(`${ITEM_SELECTOR}${SUB_TRIGGER_SELECTOR}`) && el.closest(SURFACE_SELECTOR) === this.container;
+  }
+
+  /** The sub-triggers of this level, not those of a submenu inside it. */
+  private ownSubTriggers(): HTMLElement[] {
+    return Array.from(
+      this.container.querySelectorAll<HTMLElement>(`${ITEM_SELECTOR}${SUB_TRIGGER_SELECTOR}`),
+    ).filter((el) => el.closest(SURFACE_SELECTOR) === this.container);
+  }
+
+  private panelOf(trigger: HTMLElement): HTMLElement | null {
+    const id = trigger.getAttribute('aria-controls');
+    return id ? document.getElementById(id) : null;
+  }
+
+  /**
+   * Shows a submenu closed, ahead of the render that will say the same: its trigger loses the open
+   * highlight, its panel starts its exit animation. The attributes are the ones Blazor renders; it
+   * writes the same values when the close arrives, and "open" when the submenu opens again.
+   */
+  private showClosed(trigger: HTMLElement, instant: boolean): void {
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('data-state', 'closed');
+    const panel = this.panelOf(trigger);
+    if (!panel) return;
+    panel.setAttribute('data-state', 'closed');
+    this.hide(panel, instant);
+  }
+
+  /** Undoes showClosed for a submenu that .NET kept open. */
+  private showOpen(trigger: HTMLElement): void {
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('data-state', 'open');
+    this.panelOf(trigger)?.setAttribute('data-state', 'open');
+    this.reveal(trigger);
+  }
+
+  /**
+   * Takes a panel out of the picture once its exit animation has played (at once with no
+   * animation, or for a panel that was never seen). <code>display</code>, because the positioning
+   * script sets <code>visibility</code> on every placement and its first one may still be to come.
+   */
+  private hide(panel: HTMLElement, instant: boolean): void {
+    clearTimeout(this.hideTimers.get(panel));
+    const style = getComputedStyle(panel);
+    const longest = (list: string) => Math.max(...list.split(',').map((value) => parseFloat(value) || 0));
+    const animated = !instant && style.animationName !== '' && style.animationName !== 'none';
+    const wait = animated ? (longest(style.animationDuration) + longest(style.animationDelay)) * 1000 : 0;
+    const gone = (): void => {
+      this.hideTimers.delete(panel);
+      if (panel.dataset.state !== 'closed') return; // open again in the meantime
+      panel.style.setProperty('display', 'none');
+      this.hiddenPanels.add(panel);
+    };
+    if (wait <= 0) gone();
+    else this.hideTimers.set(panel, window.setTimeout(gone, wait));
+  }
+
+  /** Gives back a panel this level hid, when its submenu is open again on the same element. */
+  private reveal(trigger: HTMLElement): void {
+    const panel = this.panelOf(trigger);
+    if (!panel) return;
+    clearTimeout(this.hideTimers.get(panel));
+    this.hideTimers.delete(panel);
+    if (this.hiddenPanels.delete(panel)) panel.style.removeProperty('display');
+  }
+
+  /** A click on a sub-trigger opens its submenu, from C# and so not seen here until it renders. */
+  private onClick = (event: MouseEvent): void => {
+    const trigger = (event.target as HTMLElement | null)?.closest<HTMLElement>(SUB_TRIGGER_SELECTOR);
+    if (trigger && trigger.closest(SURFACE_SELECTOR) === this.container) this.inPlay.add(trigger);
   };
 
   /**
@@ -336,6 +586,7 @@ class Menu {
    * on one of OUR items.
    */
   private onPointerLeave = (event: PointerEvent): void => {
+    this.lastPointer = null;
     const to = event.relatedTarget as HTMLElement | null;
     if (to?.closest(SURFACE_SELECTOR)) return;
     // A real exit from the surface is definitive - clear now (and drop any pending deferred clear).
@@ -356,6 +607,8 @@ class Menu {
     // pointerout also fires when moving onto a child of the trigger; only act on a real exit.
     const to = event.relatedTarget as HTMLElement | null;
     if (to && trigger.contains(to)) return;
+    // The visit is over: coming back to the trigger asks for its submenu again.
+    if (this.hoveredTrigger === trigger) this.hoveredTrigger = null;
     if (trigger.getAttribute('aria-expanded') !== 'true') return;
 
     const contentId = trigger.getAttribute('aria-controls');
@@ -416,7 +669,20 @@ class Menu {
   private setGraceIntent(intent: GraceIntent): void {
     this.graceIntent = intent;
     clearTimeout(this.graceTimer);
-    this.graceTimer = window.setTimeout(() => (this.graceIntent = null), 300);
+    this.graceTimer = window.setTimeout(() => {
+      this.graceIntent = null;
+      this.hoverAtPointer();
+    }, 300);
+  }
+
+  /**
+   * The grace is over with the pointer still on this level: it stopped on the way. No further move
+   * would come to highlight the item it is resting on, so highlight it now.
+   */
+  private hoverAtPointer(): void {
+    if (!this.lastPointer) return;
+    const under = document.elementFromPoint(this.lastPointer.x, this.lastPointer.y) as HTMLElement | null;
+    if (under?.closest(SURFACE_SELECTOR) === this.container) this.hover(under);
   }
 
   /** This submenu's trigger element, to refocus on close and to recognise in onFocusIn. */
@@ -556,10 +822,14 @@ class Menu {
     clearTimeout(this.focusTimer);
     clearTimeout(this.graceTimer);
     cancelAnimationFrame(this.clearTimer);
+    this.subObserver.disconnect();
+    for (const timer of this.hideTimers.values()) clearTimeout(timer);
     this.container.removeEventListener('keydown', this.onKeyDown);
     this.container.removeEventListener('pointermove', this.onPointerMove);
     this.container.removeEventListener('pointerleave', this.onPointerLeave);
     this.container.removeEventListener('pointerout', this.onPointerOut);
+    this.container.removeEventListener('focusin', this.onLevelFocusIn);
+    this.container.removeEventListener('click', this.onClick);
     document.removeEventListener('focusin', this.onFocusIn);
   }
 }
@@ -619,7 +889,9 @@ export function guardTrigger(selector: string): { dispose(): void } {
  *
  * <code>within</code>: also treat focus as stranded while it still sits INSIDE the closing surface
  * (a keyboard close runs before the surface is removed). Focus the user already moved elsewhere -
- * e.g. the dismissing click landed on a text input - is never stolen back to the trigger.
+ * e.g. the dismissing click landed on a text input - is never stolen back to the trigger. Nor is
+ * focus inside a surface that is open again by the time this runs (a close and a new opening can
+ * cross on a server circuit): that focus was placed by the new opening.
  */
 export function focusTrigger(
   selector: string,
@@ -628,8 +900,8 @@ export function focusTrigger(
 ): void {
   if (onlyIfStranded) {
     const active = document.activeElement;
-    const stranded =
-      !active || active === document.body || (within !== null && within.contains(active));
+    const closing = within instanceof HTMLElement && within.dataset.state !== 'open';
+    const stranded = !active || active === document.body || (closing && within.contains(active));
     if (!stranded) return;
   }
   document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });

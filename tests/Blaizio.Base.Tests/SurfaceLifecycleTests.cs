@@ -891,7 +891,11 @@ public class OverlaySurfaceScriptTests : BunitContext
             }
 
             if (typeof(MenuContentBase).IsAssignableFrom(type))
+            {
                 Assert.True(invokable.Contains("OnSubCloseRequested"), $"{type.Name}: OnSubCloseRequested");
+                Assert.True(invokable.Contains("OnSubHovered"), $"{type.Name}: OnSubHovered");
+                Assert.True(invokable.Contains("OnSubsLeft"), $"{type.Name}: OnSubsLeft");
+            }
         }
 
         Assert.Contains("OnDismissRequested", typeof(BaseDialogContent).GetMethods().Select(m => m.Name));
@@ -937,6 +941,36 @@ public class OverlaySurfaceScriptTests : BunitContext
 
         await DisposeComponentsAsync();
         AssertNothingLeaked();
+    }
+
+    [Theory, MemberData(nameof(Families))]
+    public async Task A_surface_opened_again_while_its_close_is_being_finished_has_every_script_again(string family)
+    {
+        var cut = Start(family);
+        var opened = _js.Live.Select(i => i.Factory).Order().ToList();
+        Assert.NotEmpty(opened);
+
+        await SetAsync(cut, s => s.Open = false);
+        // On a server circuit giving a script back is a round trip: every one of them stays out.
+        var old = _js.Live.ToList();
+        foreach (var instance in old) instance.Hold("dispose");
+
+        var finishing = FinishAsync(cut);
+        // The pointer comes back (a menu of a bar, a submenu's trigger) before that is through.
+        await SetAsync(cut, s => s.Open = true);
+        foreach (var instance in old) await cut.InvokeAsync(() => instance.Complete("dispose"));
+        await finishing;
+
+        // Open, and with one live instance of everything it first opened with. The scripts that
+        // were given back after the render that opened it again used to stay gone: no highlight,
+        // no keys, no dismissal.
+        cut.WaitForAssertion(() => Assert.Equal(opened, _js.Live.Select(i => i.Factory).Order().ToList()));
+        Assert.DoesNotContain(_js.Instances, i => i.ReleasedTwice || i.UsedAfterRelease);
+        // And nothing returned focus to the trigger, out of the surface that is open. (A select
+        // returns it before anything is given back, so before it could be opened again; the
+        // scripts it gets anew then place the opening focus.)
+        if (family != "select")
+            Assert.DoesNotContain(_js.ModuleCalls, call => call.Call == "menu.js::focusTrigger");
     }
 
     [Theory, MemberData(nameof(Families))]

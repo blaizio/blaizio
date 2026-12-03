@@ -322,6 +322,8 @@ public sealed partial class ScriptModuleTests
                 const options = { typeaheadTimeout: 400, loop: true };
                 const root = document.getElementById(prefix + '-root');
                 createMenu(root, { ...options, initialFocus: 'none', isSubmenu: false, triggerSelector: '#ms-outside' }, null);
+                // Where the arrow that opens a submenu leaves focus: on the submenu's trigger.
+                document.querySelector('[data-sub-anchor=' + prefix + ']').focus();
                 const ref = recorder();
                 const menu = createMenu(document.getElementById(prefix + '-sub'),
                     { ...options, initialFocus: 'first', isSubmenu: true, triggerSelector: '[data-sub-anchor=' + prefix + ']' }, ref);
@@ -462,14 +464,15 @@ public sealed partial class ScriptModuleTests
         Assert.Equal("mp-two", await ActiveIdAsync(page));
         Assert.Contains("OnSubCloseRequested", await TakeCallsAsync(page, "__mpSub"));
 
-        // A pointer parked half way does not hold the highlight for good: after 300 ms the next
-        // movement is an ordinary one again.
+        // A pointer parked half way does not hold the highlight for good: after 300 ms the item it
+        // stopped on takes it, with no further movement (none would come), and movement after that
+        // is ordinary again.
         await page.Mouse.MoveAsync(150, 255);
         await TakeCallsAsync(page, "__mpSub");
         await page.Mouse.MoveAsync(220, 280);
         await page.Mouse.MoveAsync(280, 335);
         Assert.Equal("mp-more", await ActiveIdAsync(page));
-        await page.WaitForTimeoutAsync(400);
+        await FocusIs("mp-two");
         await page.Mouse.MoveAsync(282, 336);
         Assert.Equal("mp-two", await ActiveIdAsync(page));
         Assert.Equal("""[["OnSubCloseRequested"]]""", await TakeCallsAsync(page, "__mpSub"));
@@ -485,6 +488,280 @@ public sealed partial class ScriptModuleTests
         await page.EvaluateAsync("() => { window.__mp.dispose(); window.__mpSubMenu.dispose(); }");
         await page.Mouse.MoveAsync(150, 345);
         Assert.Equal("mp-one", await ActiveIdAsync(page));
+    }
+
+    [E2EFact]
+    public async Task Submenu_that_arrives_late_leaves_the_highlight_where_the_user_took_it()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        await RunAsync<bool>(page, MenuItemScript +
+            """
+            const { createMenu } = await load('menu');
+            const host = document.createElement('div');
+            host.style.cssText = 'position:fixed;z-index:99999;left:40px;top:120px;background:white';
+            host.innerHTML =
+                '<div id="ml-root" role="menu" tabindex="-1" data-bz-menu-content style="width:160px">' +
+                item('ml-one', 'One') +
+                item('ml-more', 'More', 'aria-haspopup="menu" aria-expanded="true" aria-controls="ml-sub"') +
+                '<div id="ml-sub" role="menu" tabindex="-1" data-bz-menu-content style="width:160px">' +
+                item('ml-sub-one', 'Sub one') + item('ml-sub-two', 'Sub two') + '</div>' +
+                item('ml-two', 'Two') + '</div>';
+            document.body.append(host);
+            const options = { typeaheadTimeout: 400, loop: true };
+            createMenu(document.getElementById('ml-root'), { ...options, initialFocus: 'none', isSubmenu: false, triggerSelector: '' }, null);
+            // On a server circuit the submenu's script is created several round trips after the
+            // submenu was asked to open. Says where focus is once it has arrived, having found
+            // focus on the element named (or on the page, with no name).
+            window.__arrive = async (found, initialFocus) => {
+                if (found) document.getElementById(found).focus(); else document.activeElement?.blur();
+                const menu = createMenu(document.getElementById('ml-sub'),
+                    { ...options, initialFocus, isSubmenu: true, triggerSelector: '#ml-more' }, recorder());
+                await sleep(80);
+                const at = document.activeElement?.id ?? '';
+                menu.dispose();
+                return at;
+            };
+            return true;
+            """);
+        Task<string> Arrive(string? found, string initialFocus) =>
+            page.EvaluateAsync<string>("([found, initialFocus]) => window.__arrive(found, initialFocus)", new[] { found, initialFocus });
+
+        // Focus still on its trigger: the submenu takes it, onto the surface for a hover and onto
+        // the first item for the keyboard.
+        Assert.Equal("ml-sub", await Arrive("ml-more", "none"));
+        Assert.Equal("ml-sub-one", await Arrive("ml-more", "first"));
+
+        // The pointer has gone on to a sibling in the meantime: the sibling keeps its highlight.
+        // Taking focus here left the item under a resting pointer unlit, and the submenu open.
+        Assert.Equal("ml-two", await Arrive("ml-two", "none"));
+        Assert.Equal("ml-two", await Arrive("ml-two", "first"));
+        // Or on to a label, or out of the menu: focus is on the parent surface, and stays.
+        Assert.Equal("ml-root", await Arrive("ml-root", "none"));
+
+        // Focus nowhere (it fell to the page): the submenu takes it.
+        Assert.Equal("ml-sub-one", await Arrive(null, "first"));
+    }
+
+    [E2EFact]
+    public async Task Menu_level_reports_the_pointer_settling_on_a_sub_trigger_and_the_highlight_moving_on()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        await RunAsync<bool>(page, MenuItemScript +
+            """
+            const { createMenu } = await load('menu');
+            const host = document.createElement('div');
+            // Rows of 30 px from y = 210: One, More, Other, Two, Three. More and Other are
+            // sub-triggers. A submenu panel sits to the right, from x = 300 and y = 230 to 380.
+            host.innerHTML =
+                '<div id="mh-root" role="menu" tabindex="-1" data-bz-menu-content style="position:fixed;z-index:99999;left:100px;top:200px;width:200px;padding:10px 0;background:white">' +
+                item('mh-one', 'One') +
+                item('mh-more', 'More', 'aria-haspopup="menu" aria-expanded="false" data-bz-dropdown-menu-sub-anchor="sub-more"') +
+                item('mh-other', 'Other', 'aria-haspopup="menu" aria-expanded="false" data-bz-dropdown-menu-sub-anchor="sub-other"') +
+                item('mh-two', 'Two') + item('mh-three', 'Three') +
+                '<div id="mh-sub" role="menu" tabindex="-1" data-bz-menu-content data-side="right" style="position:fixed;left:300px;top:230px;width:160px;background:white">' +
+                ['one', 'two', 'three', 'four', 'five'].map(name => item('mh-sub-' + name, 'Sub ' + name)).join('') + '</div>' +
+                '</div>';
+            document.body.append(host);
+            // A recorder whose answers to "these submenus were left" can be held back, as a
+            // server circuit holds them for a round trip.
+            const calls = [];
+            window.__mh = {
+                calls,
+                held: null,
+                invokeMethodAsync(name, ...args) {
+                    calls.push([name, ...args]);
+                    return name === 'OnSubsLeft' && this.held ? new Promise(resolve => this.held.push(resolve)) : Promise.resolve();
+                },
+            };
+            window.__hold = () => { window.__mh.held = []; };
+            window.__answer = text => { const held = window.__mh.held; window.__mh.held = null; held.forEach(resolve => resolve(text)); };
+            // What is shown for a sub-trigger or its panel: expanded or not, and taken out of the picture or not.
+            window.__look = id => { const el = document.getElementById(id); return (el.getAttribute('aria-expanded') ?? '-') + '|' + (el.style.display || 'shown'); };
+            window.__mhMenu = createMenu(document.getElementById('mh-root'),
+                { initialFocus: 'none', typeaheadTimeout: 400, loop: true, isSubmenu: false, triggerSelector: '' }, window.__mh);
+            // What the server renders once it has opened or closed a submenu.
+            window.__expand = (id, open) => document.getElementById(id).setAttribute('aria-expanded', String(open));
+            await sleep(60);
+            return true;
+            """);
+        Task<string> Calls() => TakeCallsAsync(page, "__mh");
+        Task Expand(string id, bool open) => page.EvaluateAsync("([id, open]) => window.__expand(id, open)", new object[] { id, open });
+        Task FocusIs(string id) =>
+            page.WaitForFunctionAsync("id => document.activeElement?.id === id", id, new() { Timeout = 5_000 });
+        Task<string> Look(string id) => page.EvaluateAsync<string>("id => window.__look(id)", id);
+
+        // Placing the opening focus, and moving among plain items, is nothing to report.
+        Assert.Equal("[]", await Calls());
+        await page.Mouse.MoveAsync(150, 225);
+        Assert.Equal("mh-one", await ActiveIdAsync(page));
+        Assert.Equal("[]", await Calls());
+
+        // The pointer settles on a sub-trigger: its submenu is asked for, once per visit.
+        await page.Mouse.MoveAsync(150, 255);
+        Assert.Equal("""[["OnSubHovered","sub-more"]]""", await Calls());
+        await page.Mouse.MoveAsync(160, 256);
+        Assert.Equal("[]", await Calls());
+
+        // On to the next sub-trigger: the first is left (a pending open is dropped, an open
+        // submenu closes) before the second is asked for.
+        await page.Mouse.MoveAsync(150, 285);
+        Assert.Equal("""[["OnSubsLeft","sub-other"],["OnSubHovered","sub-other"]]""", await Calls());
+        // On to a plain item: no sub-trigger is kept. After that there is nothing left to leave.
+        await page.Mouse.MoveAsync(150, 315);
+        Assert.Equal("""[["OnSubsLeft",null]]""", await Calls());
+        await page.Mouse.MoveAsync(150, 345);
+        Assert.Equal("[]", await Calls());
+
+        // Out of the menu altogether counts as moving on; coming back is a new visit.
+        await page.Mouse.MoveAsync(150, 255);
+        await page.Mouse.MoveAsync(600, 600);
+        Assert.Equal("""[["OnSubHovered","sub-more"],["OnSubsLeft",null]]""", await Calls());
+        await page.Mouse.MoveAsync(150, 255);
+        Assert.Equal("""[["OnSubHovered","sub-more"]]""", await Calls());
+
+        // An open submenu is left like any other, and its trigger says closed at once: the old
+        // row does not stay lit beside the new one until the server has answered.
+        await Expand("mh-more", true);
+        await page.Mouse.MoveAsync(150, 225);
+        Assert.Equal("""[["OnSubsLeft",null]]""", await Calls());
+        Assert.Equal("false|shown", await Look("mh-more"));
+        // Opened some other way than by this script's asking: not asked for again by the pointer
+        // on its trigger, and left like any other.
+        await Expand("mh-more", true);
+        await page.Mouse.MoveAsync(150, 255);
+        Assert.Equal("[]", await Calls());
+        await page.Mouse.MoveAsync(150, 315);
+        Assert.Equal("""[["OnSubsLeft",null]]""", await Calls());
+        Assert.Equal("false|shown", await Look("mh-more"));
+
+        // The keyboard moves the highlight too. A key on a sub-trigger may have opened its
+        // submenu, so the next step away says so.
+        await page.Mouse.MoveAsync(600, 600);
+        await Calls();
+        await page.FocusAsync("#mh-more");
+        Assert.Equal("[]", await Calls());
+        await page.Keyboard.PressAsync("ArrowRight");
+        await page.Keyboard.PressAsync("ArrowDown");
+        Assert.Equal("mh-other", await ActiveIdAsync(page));
+        Assert.Equal("""[["OnSubsLeft","sub-other"]]""", await Calls());
+        await page.Keyboard.PressAsync("ArrowDown");
+        Assert.Equal("""[["OnSubsLeft",null]]""", await Calls());
+
+        // On the way from an open submenu's trigger to its panel the pointer crosses the next
+        // sub-trigger. The highlight holds still, so that one is not asked for: asked for by a
+        // pointerenter of its own, it opened beside the first and two rows were lit.
+        await Expand("mh-more", true);
+        await page.EvaluateAsync("() => document.getElementById('mh-more').setAttribute('aria-controls', 'mh-sub')");
+        await page.Mouse.MoveAsync(150, 255);
+        Assert.Equal("mh-more", await ActiveIdAsync(page));
+        await Calls();
+        await page.Mouse.MoveAsync(220, 280);
+        await page.Mouse.MoveAsync(280, 290); // over "Other"
+        Assert.Equal("mh-more", await ActiveIdAsync(page));
+        Assert.Equal("[]", await Calls());
+        // Stopped there: once the grace is over the item under the pointer is the one meant.
+        await FocusIs("mh-other");
+        Assert.Equal("""[["OnSubsLeft","sub-other"],["OnSubHovered","sub-other"]]""", await Calls());
+        // The submenu that was left is out of the picture already, trigger and panel.
+        Assert.Equal("false|shown", await Look("mh-more"));
+        Assert.Equal("-|none", await Look("mh-sub"));
+        // Open again (the pointer came back and the server opened it): its panel is given back.
+        await Expand("mh-more", true);
+        Assert.Equal("-|shown", await Look("mh-sub"));
+        await page.Mouse.MoveAsync(150, 225); // on to "One": left again
+        Assert.Equal("-|none", await Look("mh-sub"));
+        await page.Mouse.MoveAsync(150, 285); // and to "Other", which is asked for
+        await Calls();
+
+        // A submenu the pointer brushed past can still open: its request was on its way, and the
+        // word that it was left is behind it. That render is late news and is not shown, or the
+        // submenu would flash open beside a row the pointer is no longer on.
+        await page.EvaluateAsync("() => window.__hold()");
+        await page.Mouse.MoveAsync(150, 315); // from "Other" on to "Two": the answer is held
+        Assert.Equal("""[["OnSubsLeft",null]]""", await Calls());
+        await Expand("mh-other", true);
+        Assert.Equal("false|shown", await Look("mh-other"));
+        Assert.Equal("""[["OnSubsLeft",null]]""", await Calls()); // told again, in case nothing was on its way
+        // Once .NET has answered, the submenu is closed for certain: an opening after that is news.
+        await page.EvaluateAsync("() => window.__answer('')");
+        await Expand("mh-other", true);
+        Assert.Equal("true|shown", await Look("mh-other"));
+
+        // A submenu the app keeps open comes back: .NET names it in its answer.
+        await page.EvaluateAsync("() => window.__hold()");
+        await page.Mouse.MoveAsync(150, 345);
+        Assert.Equal("false|shown", await Look("mh-other"));
+        await page.EvaluateAsync("() => window.__answer('sub-other')");
+        Assert.Equal("true|shown", await Look("mh-other"));
+        await Calls();
+
+        // Disposed: nothing is reported.
+        await page.EvaluateAsync("() => window.__mhMenu.dispose()");
+        await page.Mouse.MoveAsync(150, 315);
+        await page.FocusAsync("#mh-two");
+        Assert.Equal("[]", await Calls());
+    }
+
+    [E2EFact]
+    public async Task Menu_on_its_way_out_takes_no_opening_focus_and_a_menu_open_again_keeps_its_focus()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        await RunAsync<bool>(page, MenuItemScript +
+            """
+            const { createMenu, focusTrigger } = await load('menu');
+            const host = document.createElement('div');
+            host.style.cssText = 'position:fixed;z-index:99999;left:40px;top:120px;background:white';
+            host.innerHTML =
+                '<button id="mc-trigger">File</button><button id="mc-other">Edit</button><input id="mc-field">' +
+                '<div id="mc-menu" role="menu" tabindex="-1" data-bz-menu-content data-state="closed" style="width:160px">' +
+                item('mc-one', 'One') + item('mc-two', 'Two') + '</div>';
+            document.body.append(host);
+            const menu = document.getElementById('mc-menu');
+            window.__state = state => menu.setAttribute('data-state', state);
+            // A bar went on to its next menu before this one's script was created: the surface
+            // is closing by the time the instance arrives.
+            window.__arriveClosing = async () => {
+                document.getElementById('mc-other').focus();
+                window.__mc = createMenu(menu, { initialFocus: 'first', typeaheadTimeout: 400, loop: true, isSubmenu: false, triggerSelector: '#mc-trigger' }, null);
+                await sleep(80);
+                return document.activeElement.id;
+            };
+            window.__restore = (from, within) => {
+                document.getElementById(from)?.focus();
+                if (!from) document.activeElement?.blur();
+                focusTrigger('#mc-trigger', true, within ? menu : null);
+                return document.activeElement.id;
+            };
+            return true;
+            """);
+        Task<string> Restore(string? from, bool within) =>
+            page.EvaluateAsync<string>("([from, within]) => window.__restore(from, within)", new object?[] { from, within });
+
+        // Closing already: focus stays where the user is. Placed in the surface, it fell to the
+        // page when the surface was removed and came back on that surface's trigger.
+        Assert.Equal("mc-other", await page.EvaluateAsync<string>("() => window.__arriveClosing()"));
+        // Opened again: the surface asks its instance to place the opening focus, and it does.
+        await page.EvaluateAsync("() => { window.__state('open'); window.__mc.refocus(); }");
+        await page.WaitForFunctionAsync("() => document.activeElement?.id === 'mc-one'", null, new() { Timeout = 5_000 });
+
+        // Focus goes back to the trigger when the menu closes, but only when it is stranded:
+        // nowhere, or still inside the surface that is closing.
+        await page.EvaluateAsync("() => window.__state('closed')");
+        Assert.Equal("mc-trigger", await Restore(null, within: true));
+        Assert.Equal("mc-trigger", await Restore("mc-two", within: true));
+        Assert.Equal("mc-field", await Restore("mc-field", within: true));
+        // Inside a surface that is open again by now, it was placed by that opening: a close and
+        // a new opening cross on a server circuit, and the restore of the first took focus out
+        // of the second.
+        await page.EvaluateAsync("() => window.__state('open')");
+        Assert.Equal("mc-two", await Restore("mc-two", within: true));
+        Assert.Equal("mc-trigger", await Restore(null, within: true));
     }
 
     [E2EFact]
