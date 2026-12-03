@@ -114,6 +114,10 @@ public sealed class GeneratorOptions
             ["toggle-group"] = "0.3.6",
             ["input-tags"] = "0.3.6",
             ["input-number"] = "0.3.6",
+            // IThemeService.LastKnownTheme / LastKnownResolvedTheme (the theme the service
+            // remembers, which a switcher created late starts from) arrived in 0.3.9; the
+            // switchers do not compile against an older Base.
+            ["theme-switcher"] = "0.3.9",
         };
 
     /// <summary>

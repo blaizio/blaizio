@@ -5,6 +5,10 @@
     screen, a moon while dark is, landing on an explicit choice even from "system". With
     ShowSystem="true" it CYCLES light -> dark -> system -> light instead, showing the persisted
     preference's icon (a monitor while following the OS).
+
+    Until the theme is known (see ThemeSwitcherBase: the first control of a session, a prerendered
+    page) the flip mode draws both icons and lets the `dark` class on <html> pick one, so the
+    button never shows a sun on a dark page and swaps it a moment later.
 *@
 
 <BzButton Variant="ButtonVariant.Ghost"
@@ -12,7 +16,15 @@
           Class="@Tw.Merge("bz-theme-toggle", Class)"
           @attributes="Attributes"
           @onclick="ToggleAsync">
-    <BzIcon Icon="@CurrentIcon" />
+    @if (IsKnown || ShowSystem)
+    {
+        <BzIcon Icon="@CurrentIcon" />
+    }
+    else
+    {
+        <BzIcon Icon="@BzGlyphs.Sun" Class="dark:hidden" />
+        <BzIcon Icon="@BzGlyphs.Moon" Class="hidden dark:block" />
+    }
     <span class="sr-only">@Label</span>
 </BzButton>
 

@@ -18,19 +18,15 @@
 // markup in sync between the two files.
 
 import { invokeDotNet } from './core';
+import { THEME_KEY, getResolvedTheme, getTheme, read } from './themeState';
 
-const THEME_KEY = 'blaizio-theme';
+// The readings live in ts/themeState.ts, which can be imported without the effect this module
+// has (following the OS preference, below).
+export { getResolvedTheme, getTheme };
+
 const STYLE_KEY = 'blaizio-style';
 const PRESET_KEY = 'blaizio-preset';
 const DIR_KEY = 'blaizio-dir';
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null; // storage unavailable (privacy mode) - markup defaults win
-  }
-}
 
 function write(key: string, value: string): void {
   try {
@@ -55,17 +51,6 @@ const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 function apply(theme: string): void {
   const dark = theme === 'dark' || (theme !== 'light' && prefersDark.matches);
   document.documentElement.classList.toggle('dark', dark);
-}
-
-/** The persisted preference: 'light' | 'dark' | 'system' (the default when nothing is stored). */
-export function getTheme(): string {
-  const persisted = read(THEME_KEY);
-  return persisted === 'light' || persisted === 'dark' ? persisted : 'system';
-}
-
-/** What is actually on screen right now: 'light' | 'dark' ('system' resolved against the OS). */
-export function getResolvedTheme(): string {
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
 
 export function setTheme(theme: string): void {

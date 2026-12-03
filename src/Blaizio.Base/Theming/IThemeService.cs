@@ -22,6 +22,27 @@ public interface IThemeService
     ValueTask<string> GetResolvedThemeAsync();
 
     /// <summary>
+    /// The preference as this service last saw it, without asking the browser: the last answer of
+    /// <see cref="GetThemeAsync"/> or the last reported change, whichever is newer.
+    /// <see langword="null"/> until the service has seen one. A theme control that is created
+    /// later (inside a menu, a popover or a dialog, which build their content each time they
+    /// open) starts from this value instead of guessing until the browser has answered.
+    /// </summary>
+    /// <remarks>
+    /// A change made outside this service and outside <c>theme.js</c> (another tab, a script
+    /// that writes the stored value itself) is not seen until the next read.
+    /// An implementation that does not keep the value leaves this at <see langword="null"/>.
+    /// </remarks>
+    string? LastKnownTheme => null;
+
+    /// <summary>
+    /// What was on screen when this service last saw it: <c>"light"</c> or <c>"dark"</c>, or
+    /// <see langword="null"/> until then. The counterpart of <see cref="LastKnownTheme"/> for
+    /// <see cref="GetResolvedThemeAsync"/>.
+    /// </summary>
+    string? LastKnownResolvedTheme => null;
+
+    /// <summary>
     /// Applies and persists a theme preference (<c>"light"</c>, <c>"dark"</c> or <c>"system"</c>;
     /// anything else normalizes to <c>"system"</c>). Notifies every <see cref="ThemeChanged"/> subscriber
     /// and every theme switcher on the page.

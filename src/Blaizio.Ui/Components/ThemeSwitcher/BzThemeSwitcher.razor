@@ -4,7 +4,8 @@
     Segmented theme switcher - a ButtonGroup of icon options (system / light / dark) reflecting the
     persisted PREFERENCE (so "system" shows as active even while it resolves to dark). Radiogroup
     semantics; the active option carries aria-checked + data-state="on" for styling. Hide the
-    system option with ShowSystem="false".
+    system option with ShowSystem="false". Until the preference is known (see ThemeSwitcherBase)
+    no option is active.
 *@
 
 <BzButtonGroup Class="@Tw.Merge("bz-theme-switcher", Class)"
@@ -39,9 +40,9 @@
     private RenderFragment Option(string value, Icon icon, string label) => @<BzButton Variant="ButtonVariant.Outline"
               Size="ButtonSize.IconSm"
               role="radio"
-              aria-checked="@(Theme == value ? "true" : "false")"
+              aria-checked="@(IsActive(value) ? "true" : "false")"
               aria-label="@label"
-              data-state="@(Theme == value ? "on" : "off")"
+              data-state="@(IsActive(value) ? "on" : "off")"
               Class="@ItemClasses"
               @onclick="@(() => SetThemeAsync(value))">
         <BzIcon Icon="@icon" />
