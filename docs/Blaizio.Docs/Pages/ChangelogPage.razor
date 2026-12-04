@@ -17,6 +17,18 @@
     </section>
 
     <section>
+        <h2 data-toc class="scroll-mt-20">0.3.9 - Theme controls that start right</h2>
+        <p class="@DateClass">December 2026</p>
+        <p>A theme menu inside a dropdown marked "System" for a moment each time it opened, then moved the mark to the saved choice. On a Blazor Server app the wrong mark could stay for more than half a second. The saved choice is now marked from the first frame.</p>
+        <ul>
+            <li>The texts of the theme controls can be replaced: <code>LightLabel</code>, <code>DarkLabel</code> and <code>SystemLabel</code> on <code>BzThemeMenu</code> and <code>BzThemeSwitcher</code>, and <code>Label</code> for the switcher's group.</li>
+            <li>The theme toggle no longer shows a sun on a dark page while the app starts.</li>
+            <li><code>IThemeService</code> remembers the theme it last saw: <code>LastKnownTheme</code> and <code>LastKnownResolvedTheme</code> answer without asking the browser.</li>
+        </ul>
+        <p><strong>Before you update:</strong> a theme control of your own built on <code>ThemeSwitcherBase</code> should mark its choice with <code>IsActive(theme)</code>. Until the theme is known, no choice is marked.</p>
+    </section>
+
+    <section>
         <h2 data-toc class="scroll-mt-20">0.3.8 - Menus that keep up with the pointer</h2>
         <p class="@DateClass">December 2026</p>
         <p>On a Blazor Server app, moving the pointer quickly over a menu with submenus could leave the row under the pointer unlit, light two rows at once, or leave a submenu open after the pointer had left it. The highlight and the submenus now follow the pointer at once, however slow the connection.</p>

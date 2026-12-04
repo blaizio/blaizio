@@ -1,6 +1,7 @@
 @namespace Blaizio
 @implements IDisposable
 @inject IDialogStore Store
+@inject IServiceProvider ServiceProvider
 @*
     The headless host for imperatively shown dialogs (see IDialogStore). Renders each open instance via
     ChildContent - the styled layer supplies the presentation (Dialog / AlertDialog). Deliberately dumb: it knows
@@ -31,6 +32,13 @@
     [Parameter] public RenderFragment<DialogProviderContext> ChildContent { get; set; } = default!;
 
     protected override void OnInitialized() => Store.Changed += OnStoreChanged;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // This host is at the root of the app from the start: the theme is read here, so a theme
+        // control created later (in a menu that opens) starts from it. Not awaited.
+        if (firstRender) _ = ThemeService.PrimeAsync(ServiceProvider);
+    }
 
     private void OnStoreChanged() => InvokeAsync(StateHasChanged);
 

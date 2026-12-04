@@ -32,6 +32,13 @@ public class ThemeSwitcherTests : BunitContext
         public bool Disconnected;
         public List<string> Asked { get; } = [];
 
+        // What the service remembers from before the control was created; null = nothing yet.
+        public string? LastKnownTheme { get; set; }
+        public string? LastKnownResolvedTheme { get; set; }
+
+        // While set, the browser has not answered a read yet: what is rendered is the first frame.
+        public TaskCompletionSource? Answer;
+
         public event Action<ThemeChangedEventArgs>? ThemeChanged;
 
         public int Listeners => ThemeChanged?.GetInvocationList().Length ?? 0;
@@ -40,8 +47,17 @@ public class ThemeSwitcherTests : BunitContext
 
         private T Connected<T>(T value) => Disconnected ? throw new JSDisconnectedException("gone") : value;
 
-        public ValueTask<string> GetThemeAsync() => new(Connected(Theme));
-        public ValueTask<string> GetResolvedThemeAsync() => new(Connected(Resolved));
+        public async ValueTask<string> GetThemeAsync()
+        {
+            if (Answer is { } answer) await answer.Task;
+            return Connected(Theme);
+        }
+
+        public async ValueTask<string> GetResolvedThemeAsync()
+        {
+            if (Answer is { } answer) await answer.Task;
+            return Connected(Resolved);
+        }
 
         public ValueTask SetThemeAsync(string theme)
         {
@@ -164,9 +180,89 @@ public class ThemeSwitcherTests : BunitContext
         var cut = Render<BzThemeSwitcher>();
         cut.Find("[aria-label='Dark theme']").Click();
 
-        // Nothing could be read or applied: the control keeps its starting state.
-        Assert.Equal(["true", "false", "false"], Checked(cut));
+        // Nothing could be read or applied: the preference stays unknown, and no option is marked.
+        Assert.Equal(["false", "false", "false"], Checked(cut));
         Assert.Empty(_themes.Asked);
+    }
+
+    // ---- before the browser has answered ------------------------------------------------------
+
+    [Fact]
+    public void Until_the_preference_is_known_no_option_is_marked()
+    {
+        _themes.Theme = "light";
+        _themes.Answer = new TaskCompletionSource();
+
+        var cut = Render<BzThemeSwitcher>();
+
+        // Not "system" for a moment and "light" after: nothing, then the answer.
+        Assert.Equal(["false", "false", "false"], Checked(cut));
+
+        _themes.Answer.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(["false", "true", "false"], Checked(cut)));
+    }
+
+    [Fact]
+    public void A_control_starts_from_what_the_service_remembers()
+    {
+        _themes.Theme = "light";
+        (_themes.LastKnownTheme, _themes.LastKnownResolvedTheme) = ("light", "light");
+        _themes.Answer = new TaskCompletionSource();
+
+        var cut = Render<BzThemeSwitcher>();
+
+        // The first frame, before the browser has answered.
+        Assert.Equal(["false", "true", "false"], Checked(cut));
+
+        var renders = cut.RenderCount;
+        _themes.Answer.SetResult();
+        // The answer agrees with what was remembered: nothing to render again.
+        Assert.Equal(renders, cut.RenderCount);
+    }
+
+    [Fact]
+    public void A_remembered_preference_that_is_out_of_date_is_corrected_by_the_answer()
+    {
+        // Changed where the service was not told (another tab).
+        _themes.Theme = "dark";
+        (_themes.LastKnownTheme, _themes.LastKnownResolvedTheme) = ("light", "light");
+        _themes.Answer = new TaskCompletionSource();
+
+        var cut = Render<BzThemeSwitcher>();
+        Assert.Equal(["false", "true", "false"], Checked(cut));
+
+        _themes.Answer.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(["false", "false", "true"], Checked(cut)));
+    }
+
+    [Fact]
+    public async Task A_change_reported_while_the_browser_is_answering_wins_over_the_answer()
+    {
+        _themes.Theme = "light";
+        _themes.Answer = new TaskCompletionSource();
+        var cut = Render<BzThemeSwitcher>();
+        var answer = _themes.Answer;
+
+        // The read is on its way with "light"; the theme is set to dark before it lands.
+        _themes.Answer = null;
+        await cut.InvokeAsync(() => _themes.SetThemeAsync("dark").AsTask());
+        _themes.Theme = "light"; // what the overtaken read still carries
+        answer.SetResult();
+
+        cut.WaitForAssertion(() => Assert.Equal(["false", "false", "true"], Checked(cut)));
+    }
+
+    [Fact]
+    public void The_switcher_names_can_be_replaced()
+    {
+        var cut = Render<BzThemeSwitcher>(p => p
+            .Add(x => x.Label, "المظهر")
+            .Add(x => x.SystemLabel, "النظام")
+            .Add(x => x.LightLabel, "فاتح")
+            .Add(x => x.DarkLabel, "داكن"));
+
+        Assert.Equal("المظهر", cut.Find("[role=radiogroup]").GetAttribute("aria-label"));
+        Assert.Equal(["النظام", "فاتح", "داكن"], cut.FindAll("[role=radio]").Select(option => option.GetAttribute("aria-label")));
     }
 
     // ---- the toggle ---------------------------------------------------------------------------
@@ -225,13 +321,55 @@ public class ThemeSwitcherTests : BunitContext
         Assert.Contains("bz-theme-toggle", custom.ClassList);
     }
 
+    [Fact]
+    public void Until_the_theme_is_known_the_toggle_lets_the_page_pick_its_icon()
+    {
+        _themes.Theme = "dark";
+        _themes.Answer = new TaskCompletionSource();
+
+        var cut = Render<BzThemeToggle>();
+
+        // Both drawings: the sun hides on a dark page, the moon shows only there.
+        var icons = cut.FindAll("svg");
+        Assert.Equal([Drawing(BzGlyphs.Sun), Drawing(BzGlyphs.Moon)], icons.Select(icon => icon.InnerHtml));
+        Assert.Contains("dark:hidden", icons[0].ClassList);
+        Assert.Contains("hidden", icons[1].ClassList);
+        Assert.Contains("dark:block", icons[1].ClassList);
+
+        _themes.Answer.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(Drawing(BzGlyphs.Moon), Assert.Single(cut.FindAll("svg")).InnerHtml));
+    }
+
+    [Fact]
+    public void A_toggle_that_starts_from_a_remembered_theme_draws_one_icon_at_once()
+    {
+        _themes.Theme = "dark";
+        (_themes.LastKnownTheme, _themes.LastKnownResolvedTheme) = ("dark", "dark");
+        _themes.Answer = new TaskCompletionSource();
+
+        var cut = Render<BzThemeToggle>();
+
+        Assert.Equal(Drawing(BzGlyphs.Moon), Assert.Single(cut.FindAll("svg")).InnerHtml);
+    }
+
     // ---- the menu group -----------------------------------------------------------------------
 
-    private IRenderedComponent<BzDropdownMenu> Menu(bool showSystem = true) =>
+    private IRenderedComponent<BzDropdownMenu> Menu(
+        bool showSystem = true,
+        bool open = true,
+        Action<ComponentParameterCollectionBuilder<BzThemeMenu>>? parameters = null) =>
         Render<BzDropdownMenu>(p => p
-            .Add(x => x.DefaultOpen, true)
+            .Add(x => x.DefaultOpen, open)
+            .AddChildContent<BzDropdownMenuTrigger>(trigger => trigger.AddChildContent("Account"))
             .AddChildContent<BzDropdownMenuContent>(content => content
-                .AddChildContent<BzThemeMenu>(menu => menu.Add(x => x.ShowSystem, showSystem))));
+                .AddChildContent<BzThemeMenu>(menu =>
+                {
+                    menu.Add(x => x.ShowSystem, showSystem);
+                    parameters?.Invoke(menu);
+                })));
+
+    private static string[] CheckedChoices(IRenderedComponent<BzDropdownMenu> cut) =>
+        [.. cut.FindAll("[role=menuitemradio]").Select(item => item.GetAttribute("aria-checked") ?? "")];
 
     [Fact]
     public void The_menu_group_lists_the_three_choices_and_checks_the_stored_one()
@@ -260,5 +398,47 @@ public class ThemeSwitcherTests : BunitContext
     public void The_menu_group_can_leave_the_system_choice_out()
     {
         Assert.Equal(["Light", "Dark"], Menu(showSystem: false).FindAll("[role=menuitemradio]").Select(item => item.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void The_menu_choices_can_be_renamed()
+    {
+        var cut = Menu(parameters: menu => menu
+            .Add(x => x.LightLabel, "فاتح")
+            .Add(x => x.DarkLabel, "داكن")
+            .Add(x => x.SystemLabel, "النظام"));
+
+        Assert.Equal(["فاتح", "داكن", "النظام"], cut.FindAll("[role=menuitemradio]").Select(item => item.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void A_menu_that_opens_later_checks_the_remembered_choice_in_its_first_frame()
+    {
+        // The menu is closed: its content, and the theme group in it, does not exist yet.
+        _themes.Theme = "light";
+        (_themes.LastKnownTheme, _themes.LastKnownResolvedTheme) = ("light", "light");
+        var cut = Menu(open: false);
+        Assert.Empty(cut.FindAll("[role=menuitemradio]"));
+
+        // Opening creates the group. The browser has not answered its read yet.
+        _themes.Answer = new TaskCompletionSource();
+        cut.Find("button").Click();
+
+        // Light at once: not "System" first and "Light" a moment later.
+        Assert.Equal(["true", "false", "false"], CheckedChoices(cut));
+    }
+
+    [Fact]
+    public void With_nothing_remembered_a_menu_checks_no_choice_until_the_browser_answers()
+    {
+        _themes.Theme = "light";
+        _themes.Answer = new TaskCompletionSource();
+
+        var cut = Menu();
+
+        Assert.Equal(["false", "false", "false"], CheckedChoices(cut));
+
+        _themes.Answer.SetResult();
+        cut.WaitForAssertion(() => Assert.Equal(["true", "false", "false"], CheckedChoices(cut)));
     }
 }

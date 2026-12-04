@@ -4,22 +4,27 @@
     Menu-embeddable theme picker - a DropdownMenuRadioGroup of Light / Dark / System bound to the
     persisted preference. Drop it inside any BzDropdownMenuContent (a profile menu, settings menu,
     …); selecting an option applies + persists the theme and, per menu convention, closes the menu.
+
+    A menu builds its content each time it opens, so this component is created anew on every
+    opening. It starts from the theme the service remembers (see ThemeSwitcherBase) and marks the
+    right choice in its first frame; with nothing remembered yet no choice is marked until the
+    browser has answered.
 *@
 
-<BzDropdownMenuRadioGroup Value="@Theme" ValueChanged="@(v => SetThemeAsync(v))" @attributes="Attributes">
+<BzDropdownMenuRadioGroup Value="@(IsKnown ? Theme : null)" ValueChanged="@(v => SetThemeAsync(v))" @attributes="Attributes">
     <BzDropdownMenuRadioItem Value="light">
         <BzIcon Icon="@BzGlyphs.Sun" />
-        <span>Light</span>
+        <span>@LightLabel</span>
     </BzDropdownMenuRadioItem>
     <BzDropdownMenuRadioItem Value="dark">
         <BzIcon Icon="@BzGlyphs.Moon" />
-        <span>Dark</span>
+        <span>@DarkLabel</span>
     </BzDropdownMenuRadioItem>
     @if (ShowSystem)
     {
         <BzDropdownMenuRadioItem Value="system">
             <BzIcon Icon="@BzGlyphs.DeviceDesktop" />
-            <span>System</span>
+            <span>@SystemLabel</span>
         </BzDropdownMenuRadioItem>
     }
 </BzDropdownMenuRadioGroup>
@@ -27,6 +32,15 @@
 @code {
     /// <summary>Show the "system" (follow the OS) option. Defaults to <see langword="true"/>.</summary>
     [Parameter] public bool ShowSystem { get; set; } = true;
+
+    /// <summary>Text of the light choice. Defaults to "Light".</summary>
+    [Parameter] public string LightLabel { get; set; } = "Light";
+
+    /// <summary>Text of the dark choice. Defaults to "Dark".</summary>
+    [Parameter] public string DarkLabel { get; set; } = "Dark";
+
+    /// <summary>Text of the follow-the-OS choice. Defaults to "System".</summary>
+    [Parameter] public string SystemLabel { get; set; } = "System";
 
     /// <summary>Any other attributes, forwarded to the group element.</summary>
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }

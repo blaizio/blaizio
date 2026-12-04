@@ -3,22 +3,73 @@ using Microsoft.JSInterop;
 namespace Blaizio;
 
 /// <inheritdoc cref="IThemeService"/>
-public sealed class ThemeService(IJSRuntime js) : IThemeService, IAsyncDisposable
+public sealed class ThemeService(IJSRuntime js) : IThemeService, IAsyncDisposable, IDisposable
 {
+    private const string ModulePath = "./_content/blaizio.base/dist/theme.js";
+    // The readings alone: importing it does not start following the OS preference.
+    private const string StateModulePath = "./_content/blaizio.base/dist/themeState.js";
+
     private Task<IJSObjectReference>? _moduleTask;
     private DotNetObjectReference<ThemeService>? _selfRef;
     private int _watchId;
+    private Task? _primeTask;
 
     /// <inheritdoc/>
     public event Action<ThemeChangedEventArgs>? ThemeChanged;
 
     /// <inheritdoc/>
+    public string? LastKnownTheme { get; private set; }
+
+    /// <inheritdoc/>
+    public string? LastKnownResolvedTheme { get; private set; }
+
+    /// <inheritdoc/>
     public async ValueTask<string> GetThemeAsync() =>
-        await (await Module()).InvokeAsync<string>("getTheme");
+        LastKnownTheme = await (await Module()).InvokeAsync<string>("getTheme");
 
     /// <inheritdoc/>
     public async ValueTask<string> GetResolvedThemeAsync() =>
-        await (await Module()).InvokeAsync<string>("getResolvedTheme");
+        LastKnownResolvedTheme = await (await Module()).InvokeAsync<string>("getResolvedTheme");
+
+    /// <summary>
+    /// <see cref="PrimeAsync()"/> on the theme service of <paramref name="services"/>, when it is
+    /// this one. For the hosts an app places once at its root (the toast and dialog providers).
+    /// </summary>
+    internal static Task PrimeAsync(IServiceProvider services) =>
+        services.GetService(typeof(IThemeService)) is ThemeService themes ? themes.PrimeAsync() : Task.CompletedTask;
+
+    /// <summary>
+    /// Reads the theme once, so <see cref="LastKnownTheme"/> and
+    /// <see cref="LastKnownResolvedTheme"/> are there before the first theme control appears: a
+    /// theme menu inside a dropdown is created when the dropdown opens, and with nothing
+    /// remembered its first opening has to wait for the browser. One call for every caller;
+    /// never throws, since it only saves a later read.
+    /// </summary>
+    /// <remarks>
+    /// A reading only, through <c>themeState.js</c>: no watcher, and the page does not start
+    /// following the OS preference. An app that has a Blaizio provider but manages its own
+    /// <c>dark</c> class is left alone.
+    /// </remarks>
+    internal Task PrimeAsync() => _primeTask ??= PrimeCoreAsync();
+
+    private async Task PrimeCoreAsync()
+    {
+        if (LastKnownTheme is not null && LastKnownResolvedTheme is not null) return;
+
+        try
+        {
+            var module = await JsModules.ImportAsync(js, StateModulePath);
+            if (await module.InvokeAsync<string[]?>("getThemeState") is not [{ } theme, { } resolved]) return;
+
+            // A read or a change that came in while this was on its way is newer: it stays.
+            LastKnownTheme ??= theme;
+            LastKnownResolvedTheme ??= resolved;
+        }
+        catch (Exception)
+        {
+            // Not there yet, or gone, or a host with no script: the first control reads for itself.
+        }
+    }
 
     /// <inheritdoc/>
     public async ValueTask SetThemeAsync(string theme) =>
@@ -102,6 +153,9 @@ public sealed class ThemeService(IJSRuntime js) : IThemeService, IAsyncDisposabl
     [JSInvokable]
     public Task OnThemeChangedAsync(string theme, string resolved)
     {
+        // Remembered before anyone is told: a control created by a handler starts from the new one.
+        LastKnownTheme = theme;
+        LastKnownResolvedTheme = resolved;
         ThemeChanged?.Invoke(new ThemeChangedEventArgs(theme, resolved));
         return Task.CompletedTask;
     }
@@ -124,11 +178,24 @@ public sealed class ThemeService(IJSRuntime js) : IThemeService, IAsyncDisposabl
 
     private async Task<IJSObjectReference> ImportAndWatch()
     {
-        var module = await js.InvokeAsync<IJSObjectReference>("import", "./_content/blaizio.base/dist/theme.js");
+        var module = await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
         _selfRef = DotNetObjectReference.Create(this);
         _watchId = await module.InvokeAsync<int>("watchTheme", _selfRef);
         return module;
     }
+
+    /// <summary>
+    /// For a container that is disposed synchronously (a test host): lets go of the reference
+    /// the script calls back through. The watcher and the module are the page's, and a page
+    /// whose container goes this way is going with it. A real host disposes asynchronously and
+    /// takes <see cref="DisposeAsync"/>.
+    /// </summary>
+    /// <remarks>
+    /// The service used to be created only when something asked for the theme. The root hosts
+    /// now ask at startup, so every container that renders one holds a theme service, and one
+    /// that only disposes asynchronously would make a synchronous dispose of that container throw.
+    /// </remarks>
+    public void Dispose() => _selfRef?.Dispose();
 
     public async ValueTask DisposeAsync()
     {

@@ -4,22 +4,35 @@
     Segmented theme switcher - a ButtonGroup of icon options (system / light / dark) reflecting the
     persisted PREFERENCE (so "system" shows as active even while it resolves to dark). Radiogroup
     semantics; the active option carries aria-checked + data-state="on" for styling. Hide the
-    system option with ShowSystem="false".
+    system option with ShowSystem="false". Until the preference is known (see ThemeSwitcherBase)
+    no option is active.
 *@
 
 <BzButtonGroup Class="@Tw.Merge("bz-theme-switcher", Class)"
                Attributes="ForwardedAttributes()">
     @if (ShowSystem)
     {
-        @Option("system", BzGlyphs.DeviceDesktop, "System theme")
+        @Option("system", BzGlyphs.DeviceDesktop, SystemLabel)
     }
-    @Option("light", BzGlyphs.Sun, "Light theme")
-    @Option("dark", BzGlyphs.Moon, "Dark theme")
+    @Option("light", BzGlyphs.Sun, LightLabel)
+    @Option("dark", BzGlyphs.Moon, DarkLabel)
 </BzButtonGroup>
 
 @code {
     /// <summary>Show the "system" (follow the OS) option. Defaults to <see langword="true"/>.</summary>
     [Parameter] public bool ShowSystem { get; set; } = true;
+
+    /// <summary>Accessible name of the group. Defaults to "Theme".</summary>
+    [Parameter] public string Label { get; set; } = "Theme";
+
+    /// <summary>Accessible name of the light option. Defaults to "Light theme".</summary>
+    [Parameter] public string LightLabel { get; set; } = "Light theme";
+
+    /// <summary>Accessible name of the dark option. Defaults to "Dark theme".</summary>
+    [Parameter] public string DarkLabel { get; set; } = "Dark theme";
+
+    /// <summary>Accessible name of the follow-the-OS option. Defaults to "System theme".</summary>
+    [Parameter] public string SystemLabel { get; set; } = "System theme";
 
     /// <summary>Extra classes, merged over the defaults.</summary>
     [Parameter] public string? Class { get; set; }
@@ -32,16 +45,16 @@
     private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
         new PropBuilder()
             .Set("role", "radiogroup")
-            .Aria("label", "Theme")
+            .Aria("label", Label)
             .Data("slot", "theme-switcher")
             .Merge(Attributes);
 
     private RenderFragment Option(string value, Icon icon, string label) => @<BzButton Variant="ButtonVariant.Outline"
               Size="ButtonSize.IconSm"
               role="radio"
-              aria-checked="@(Theme == value ? "true" : "false")"
+              aria-checked="@(IsActive(value) ? "true" : "false")"
               aria-label="@label"
-              data-state="@(Theme == value ? "on" : "off")"
+              data-state="@(IsActive(value) ? "on" : "off")"
               Class="@ItemClasses"
               @onclick="@(() => SetThemeAsync(value))">
         <BzIcon Icon="@icon" />

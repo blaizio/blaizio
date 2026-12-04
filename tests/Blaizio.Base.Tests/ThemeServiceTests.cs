@@ -213,6 +213,152 @@ public class ThemeServiceTests
         Assert.Equal([new ThemeChangedEventArgs("light", "light")], seen);
     }
 
+    // ---- what the service remembers -----------------------------------------------------------
+
+    private const string StateModulePath = "./_content/blaizio.base/dist/themeState.js";
+
+    [Fact]
+    public void Nothing_is_remembered_before_the_service_has_seen_a_theme()
+    {
+        var (service, _, runtime) = Create();
+
+        Assert.Null(service.LastKnownTheme);
+        Assert.Null(service.LastKnownResolvedTheme);
+        Assert.Empty(runtime.Imports);
+    }
+
+    [Fact]
+    public async Task A_read_is_remembered()
+    {
+        var (service, module, _) = Create();
+        module.Results["getTheme"] = "system";
+        module.Results["getResolvedTheme"] = "dark";
+
+        await service.GetThemeAsync();
+        Assert.Equal("system", service.LastKnownTheme);
+        Assert.Null(service.LastKnownResolvedTheme);
+
+        await service.GetResolvedThemeAsync();
+        Assert.Equal("dark", service.LastKnownResolvedTheme);
+    }
+
+    [Fact]
+    public async Task A_reported_change_is_remembered_before_anyone_is_told()
+    {
+        var (service, _, _) = Create();
+        (string?, string?) seenByTheHandler = default;
+        service.ThemeChanged += _ => seenByTheHandler = (service.LastKnownTheme, service.LastKnownResolvedTheme);
+
+        await service.OnThemeChangedAsync("dark", "dark");
+
+        Assert.Equal(("dark", "dark"), seenByTheHandler);
+    }
+
+    [Fact]
+    public async Task Priming_reads_both_values_in_one_call_and_sets_up_no_watcher()
+    {
+        var module = new RecordingJsModule { Results = { ["getThemeState"] = new[] { "light", "light" } } };
+        var runtime = new RecordingJsRuntime(module);
+        var service = new ThemeService(runtime);
+
+        await service.PrimeAsync();
+
+        Assert.Equal("light", service.LastKnownTheme);
+        Assert.Equal("light", service.LastKnownResolvedTheme);
+        // The readings module only: theme.js, which starts following the OS preference when it
+        // is imported, is not touched, and nothing is registered on the page.
+        Assert.Equal([StateModulePath], runtime.Imports);
+        Assert.Equal(["getThemeState"], module.Identifiers);
+    }
+
+    [Fact]
+    public async Task Priming_runs_once_however_many_hosts_ask()
+    {
+        var module = new RecordingJsModule { Results = { ["getThemeState"] = new[] { "dark", "dark" } } };
+        var runtime = new RecordingJsRuntime(module);
+        var service = new ThemeService(runtime);
+
+        await service.PrimeAsync();
+        await service.PrimeAsync();
+
+        Assert.Single(module.Calls);
+    }
+
+    [Fact]
+    public async Task Priming_asks_nothing_when_the_theme_is_already_known()
+    {
+        var (service, module, runtime) = Create();
+        await service.OnThemeChangedAsync("dark", "dark");
+
+        await service.PrimeAsync();
+
+        Assert.Empty(runtime.Imports);
+        Assert.Empty(module.Calls);
+    }
+
+    [Fact]
+    public async Task Priming_does_not_overwrite_a_change_that_came_in_while_it_was_on_its_way()
+    {
+        var module = new RecordingJsModule { Results = { ["getThemeState"] = new[] { "light", "light" } } };
+        var import = new TaskCompletionSource<IJSObjectReference>();
+        var service = new ThemeService(new RecordingJsRuntime(_ => import.Task));
+
+        var priming = service.PrimeAsync();
+        await service.OnThemeChangedAsync("dark", "dark");
+        import.SetResult(module);
+        await priming;
+
+        Assert.Equal("dark", service.LastKnownTheme);
+        Assert.Equal("dark", service.LastKnownResolvedTheme);
+    }
+
+    [Fact]
+    public async Task Priming_that_fails_or_gets_no_answer_is_quiet_and_leaves_nothing_remembered()
+    {
+        var offline = new ThemeService(new RecordingJsRuntime(_ => Task.FromException<IJSObjectReference>(new JSException("offline"))));
+        await offline.PrimeAsync();
+        Assert.Null(offline.LastKnownTheme);
+
+        // A host that answers with nothing (a stand-in runtime in a test host).
+        var silent = new ThemeService(new RecordingJsRuntime(new RecordingJsModule()));
+        await silent.PrimeAsync();
+        Assert.Null(silent.LastKnownTheme);
+        Assert.Null(silent.LastKnownResolvedTheme);
+    }
+
+    [Fact]
+    public void A_theme_service_that_keeps_no_memory_reports_none()
+    {
+        // The two members have a default on the interface: an implementation written before
+        // them still compiles, and a switcher over it reads the browser as it always did.
+        IThemeService forgetful = new ForgetfulThemes();
+
+        Assert.Null(forgetful.LastKnownTheme);
+        Assert.Null(forgetful.LastKnownResolvedTheme);
+    }
+
+    private sealed class ForgetfulThemes : IThemeService
+    {
+        public event Action<ThemeChangedEventArgs>? ThemeChanged { add { } remove { } }
+        public ValueTask<string> GetThemeAsync() => new("system");
+        public ValueTask<string> GetResolvedThemeAsync() => new("light");
+        public ValueTask SetThemeAsync(string theme) => ValueTask.CompletedTask;
+        public ValueTask<string> GetStyleAsync() => new("");
+        public ValueTask SetStyleAsync(string style) => ValueTask.CompletedTask;
+        public ValueTask<string> GetPresetAsync() => new("nova");
+        public ValueTask SetPresetAsync(string preset) => ValueTask.CompletedTask;
+        public ValueTask<Direction> GetDirectionAsync() => new(Direction.Ltr);
+        public ValueTask SetDirectionAsync(Direction direction) => ValueTask.CompletedTask;
+        public ValueTask<string> GetChartAsync() => new("default");
+        public ValueTask SetChartAsync(string chart) => ValueTask.CompletedTask;
+        public ValueTask<string> GetRadiusAsync() => new("default");
+        public ValueTask SetRadiusAsync(string radius) => ValueTask.CompletedTask;
+        public ValueTask<string> GetFontAsync() => new("default");
+        public ValueTask SetFontAsync(string font) => ValueTask.CompletedTask;
+        public ValueTask<string> GetHeadingAsync() => new("default");
+        public ValueTask SetHeadingAsync(string heading) => ValueTask.CompletedTask;
+    }
+
     [Fact]
     public async Task A_failed_import_is_tried_again_by_the_next_call()
     {
@@ -275,6 +421,23 @@ public class ThemeServiceTests
         Assert.Equal([7], module.ArgumentsOf("unwatchTheme"));
         Assert.True(module.Disposed);
         Assert.Throws<ObjectDisposedException>(() => reference.Value);
+    }
+
+    [Fact]
+    public async Task A_container_disposed_synchronously_lets_the_reference_go_without_calling_the_page()
+    {
+        // A test host disposes its container synchronously. The root hosts create the service at
+        // startup, so it has to take that: a service that only disposes asynchronously throws there.
+        var (service, module, _) = Create();
+        await service.GetThemeAsync();
+        var reference = (DotNetObjectReference<ThemeService>)module.ArgumentsOf("watchTheme")[0]!;
+        var calls = module.Calls.Count;
+
+        service.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => reference.Value);
+        Assert.Equal(calls, module.Calls.Count);
+        Assert.False(module.Disposed);
     }
 
     [Fact]

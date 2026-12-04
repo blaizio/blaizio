@@ -8,6 +8,38 @@ lockstep under one version.
 
 ## Unreleased
 
+## 0.3.9 - 2026-12-03
+
+A theme control shows the saved choice in its first frame, where it used to mark "System" for a
+moment, and the texts of the theme controls can be replaced. Update the tool
+(`dotnet tool update -g Blaizio.Cli`), then run `blaizio update`. The updated theme controls need
+Blaizio.Base 0.3.9.
+
+### Added
+- **Theme Switcher**: the text of every choice can be replaced. `BzThemeMenu` takes `LightLabel`,
+  `DarkLabel` and `SystemLabel` (defaults "Light", "Dark", "System"); `BzThemeSwitcher` takes the
+  same three for the accessible names of its buttons (defaults "Light theme", "Dark theme",
+  "System theme") and `Label` for the group (default "Theme"). They were fixed English before.
+- **Theme service** (Blaizio.Base): `IThemeService.LastKnownTheme` and
+  `LastKnownResolvedTheme`, the theme as the service last saw it, readable without asking the
+  browser (`null` until it has seen one). Both have a default on the interface, so an
+  implementation of your own still compiles and reports `null`. `ThemeService` also implements
+  `IDisposable`, for a test host that disposes its container synchronously.
+
+### Fixed
+- **Theme Switcher**: a theme control no longer marks "System" for a moment and then moves the
+  mark to the saved choice. Every control started at "system" and learned the real preference
+  only after its first render, from the browser. A `BzThemeMenu` inside a dropdown showed that on
+  every opening, since a menu builds its content each time it opens; on a server circuit the wrong
+  mark stayed for two round trips. A control now starts from the theme the service remembers, and
+  the toast and dialog providers at the root of the app have the service read it once at startup,
+  so the first opening is right as well. Where nothing is known yet (no provider at the root, a
+  prerendered page) no choice is marked until the browser has answered, and `BzThemeToggle` draws
+  both of its icons and lets the `dark` class on `<html>` pick one, instead of a sun on a dark
+  page. `blaizio update` brings the new controls; they need Blaizio.Base 0.3.9.
+  - In a control of your own on `ThemeSwitcherBase`: `Theme` and `Resolved` hold a placeholder
+    until the new `IsKnown` is true. Use `IsActive(theme)` to mark a choice.
+
 ## 0.3.8 - 2026-12-03
 
 Menus on a server circuit follow the pointer at once, and a Navigation Menu opens each panel under

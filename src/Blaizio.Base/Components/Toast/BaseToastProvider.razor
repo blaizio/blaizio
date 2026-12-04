@@ -2,6 +2,7 @@
 @inherits BzComponentBase
 @inject IToastStore Store
 @inject IJSRuntime Js
+@inject IServiceProvider ServiceProvider
 @implements IDisposable
 @implements IAsyncDisposable
 @*
@@ -157,6 +158,10 @@
     {
         if (firstRender)
         {
+            // This host is at the root of the app from the start: the theme is read here, so a
+            // theme control created later (in a menu that opens) starts from it. Not awaited.
+            _ = ThemeService.PrimeAsync(ServiceProvider);
+
             _selfRef = DotNetObjectReference.Create(this);
             var module = await JsModules.ImportAsync(Js, "./_content/blaizio.base/dist/toast.js");
             await _instance.CreateAsync(module, "createToaster", _root, _selfRef);
