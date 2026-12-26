@@ -8,6 +8,15 @@ lockstep under one version.
 
 ## Unreleased
 
+### Changed
+- **Dependencies**: the packages and `blaizio new` move to ASP.NET Core 10.0.16 (was 10.0.14), a
+  security patch for a denial of service vulnerability
+  ([GHSA-rqwp-67g9-2w53](https://github.com/advisories/GHSA-rqwp-67g9-2w53)). A project on
+  Blaizio.Base 0.3.9 gets warning `NU1903` on restore because of it. If restore fails with
+  `NU1605`, move your `Microsoft.AspNetCore.Components.*` references to 10.0.16.
+- **Dependencies**: `Spectre.Console.Cli` 0.57.2 (was 0.55.1-alpha.0.7), `Spectre.Console`
+  0.57.3-alpha.0.58 (was alpha.0.19) and `ModelContextProtocol.Core` 2.4.1 (was 2.3.1) in the CLI.
+
 ## 0.3.9 - 2026-12-03
 
 A theme control shows the saved choice in its first frame, where it used to mark "System" for a

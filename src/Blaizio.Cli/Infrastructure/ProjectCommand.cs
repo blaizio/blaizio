@@ -44,7 +44,7 @@ public abstract class ProjectCommand<TSettings> : AsyncCommand<TSettings> where 
         => ExecuteAsync(context, settings, cancellationToken);
 
     /// <inheritdoc />
-    protected sealed override async Task<int> ExecuteAsync(CommandContext context, TSettings settings, CancellationToken cancellationToken)
+    public sealed override async Task<int> ExecuteAsync(CommandContext context, TSettings settings, CancellationToken cancellationToken)
     {
         var root = settings.ResolvedCwd;
         if (!Directory.Exists(root) || ProjectDiscovery.IsProjectRoot(root))

@@ -114,7 +114,7 @@ public sealed class PresetCodeSettings : GlobalSettings
 public sealed class PresetDecodeCommand : Command<PresetCodeSettings>
 {
     /// <inheritdoc />
-    protected override int Execute(CommandContext context, PresetCodeSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, PresetCodeSettings settings, CancellationToken cancellationToken)
     {
         if (!PresetSupport.TryDecode(settings.Code, out var selection))
             return 1;
@@ -159,7 +159,7 @@ public sealed class PresetResolveCommand : ProjectCommand<GlobalSettings>
 public sealed class PresetUrlCommand : Command<PresetCodeSettings>
 {
     /// <inheritdoc />
-    protected override int Execute(CommandContext context, PresetCodeSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, PresetCodeSettings settings, CancellationToken cancellationToken)
     {
         if (!PresetSupport.TryDecode(settings.Code, out _))
             return 1;
@@ -180,7 +180,7 @@ public sealed class PresetUrlCommand : Command<PresetCodeSettings>
 public sealed class PresetOpenCommand : Command<PresetCodeSettings>
 {
     /// <inheritdoc />
-    protected override int Execute(CommandContext context, PresetCodeSettings settings, CancellationToken cancellationToken)
+    public override int Execute(CommandContext context, PresetCodeSettings settings, CancellationToken cancellationToken)
     {
         if (!PresetSupport.TryDecode(settings.Code, out _))
             return 1;

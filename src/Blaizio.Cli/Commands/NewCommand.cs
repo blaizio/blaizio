@@ -86,7 +86,7 @@ public sealed class NewSettings : ConfirmRegistrySettings
 public sealed class NewCommand : AsyncCommand<NewSettings>
 {
     /// <inheritdoc />
-    protected override async Task<int> ExecuteAsync(CommandContext context, NewSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, NewSettings settings, CancellationToken cancellationToken)
     {
         // A built-in name scaffolds from the CLI's embedded templates; anything else is a
         // registry reference to a registry:template item.
