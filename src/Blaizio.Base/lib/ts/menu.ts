@@ -74,6 +74,8 @@ const SURFACE_SELECTOR = '[data-bz-menu-content]';
 const SUB_TRIGGER_SELECTOR = '[aria-haspopup="menu"]';
 // What a sub-trigger is known by on the .NET side (BaseDropdownMenuSub's id).
 const SUB_ANCHOR_ATTRIBUTE = 'data-bz-dropdown-menu-sub-anchor';
+// How long the opening focus waits for a surface that is open but not shown yet.
+const HIDDEN_WAIT_MS = 10_000;
 
 /** Ray-casting point-in-polygon test, for the safe-triangle hit test. */
 function isPointInPolygon(point: Point, polygon: Point[]): boolean {
@@ -94,6 +96,7 @@ class Menu {
   private searchTimer?: number;
   private focusTimer = 0;
   private focusSettled = false;
+  private focusDeadline = 0;
   private clearTimer = 0;
 
   // Safe-triangle state. pointerDir is the pointer's last horizontal heading; graceIntent is the
@@ -162,6 +165,10 @@ class Menu {
    *
    * The retry is a setTimeout, NOT requestAnimationFrame: rAF is paused in background tabs, so an rAF
    * retry would never run if the menu opened while the tab was hidden, stranding focus on the trigger.
+   *
+   * A surface that is still hidden when the attempts run out is waited for (see waitsForSurface): on a
+   * busy page its first frame can take longer than all of them, and the menu then opened with the
+   * keyboard left on its trigger.
    */
   private focusWhenReady = (attemptsLeft = 30): void => {
     if (!this.container.isConnected || this.focusSettled) return;
@@ -201,8 +208,22 @@ class Menu {
 
     if (attemptsLeft > 0) {
       this.focusTimer = window.setTimeout(() => this.focusWhenReady(attemptsLeft - 1), 16);
+    } else if (this.waitsForSurface()) {
+      this.focusTimer = window.setTimeout(() => this.focusWhenReady(0), 50);
     }
   };
+
+  /**
+   * Whether the opening focus is still to come after the regular attempts: the surface is hidden,
+   * which is why it refused the focus, and the user has not gone anywhere else in the meantime.
+   */
+  private waitsForSurface(): boolean {
+    if (getComputedStyle(this.container).visibility !== 'hidden') return false;
+    const active = document.activeElement;
+    if (active && active !== document.body && !this.trigger()?.contains(active)) return false;
+    this.focusDeadline ||= Date.now() + HIDDEN_WAIT_MS;
+    return Date.now() < this.focusDeadline;
+  }
 
   /**
    * Place the opening focus again. A menu reopened while it was still closing keeps this surface
@@ -212,6 +233,7 @@ class Menu {
   refocus = (): void => {
     clearTimeout(this.focusTimer);
     this.focusSettled = false;
+    this.focusDeadline = 0;
     this.focusWhenReady();
   };
 
@@ -584,9 +606,17 @@ class Menu {
    * clear the lit item. We skip it when the pointer is headed to another menu level (a submenu, or
    * back to a parent) - that level claims focus itself - and only act when focus is actually parked
    * on one of OUR items.
+   *
+   * The browser also reports a leave when the surface moves and the mouse does not: the page shifted
+   * under an open list, and the list slid out from under a resting pointer. The user did nothing, so
+   * the highlight stays. Cleared, the next arrow key started over at the first item, and Enter then
+   * chose that one.
    */
   private onPointerLeave = (event: PointerEvent): void => {
+    const last = this.lastPointer;
     this.lastPointer = null;
+    const moved = last !== null && (Math.abs(event.clientX - last.x) >= 1 || Math.abs(event.clientY - last.y) >= 1);
+    if (event.pointerType === 'mouse' && !moved) return;
     const to = event.relatedTarget as HTMLElement | null;
     if (to?.closest(SURFACE_SELECTOR)) return;
     // A real exit from the surface is definitive - clear now (and drop any pending deferred clear).
