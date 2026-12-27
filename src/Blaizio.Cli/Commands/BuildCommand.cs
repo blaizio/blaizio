@@ -3,6 +3,7 @@ using System.Text.Json;
 using Blaizio.Cli.Core;
 using Blaizio.Cli.Core.Registry;
 using Blaizio.Cli.Core.Styling;
+using Blaizio.Cli.Core.Writing;
 using Blaizio.Cli.Infrastructure;
 using Spectre.Console;
 using Spectre.Console.Cli;
@@ -107,7 +108,7 @@ public sealed class BuildCommand : AsyncCommand<BuildSettings>
                     Path = file.Path,
                     Type = file.Type,
                     Target = file.Target,
-                    Content = await File.ReadAllTextAsync(source),
+                    Content = ContentHash.Normalize(await File.ReadAllTextAsync(source)),
                 });
             }
 
