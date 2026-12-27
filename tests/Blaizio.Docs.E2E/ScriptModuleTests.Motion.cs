@@ -1115,6 +1115,20 @@ public sealed partial class ScriptModuleTests
         var overflow = await RunAsync<double>(page,
             """
             const { createMarquee } = await load('marquee');
+            // A slide goes by the clock and is over in about a second, and a busy machine can leave
+            // that long between two frames: the text would be at the end in one step. The clock the
+            // page reads here moves only with the frames, by 50 ms at the most.
+            const realNow = performance.now.bind(performance);
+            const realFrame = window.requestAnimationFrame.bind(window);
+            let clock = realNow();
+            let lastFrame = clock;
+            performance.now = () => clock;
+            window.requestAnimationFrame = callback => realFrame(() => {
+                const now = realNow();
+                clock += Math.min(50, now - lastFrame);
+                lastFrame = now;
+                callback(clock);
+            });
             const host = document.createElement('div');
             host.id = 'mq';
             host.style.cssText = 'position:fixed;z-index:99999;left:40px;top:120px;width:300px;background:white;font:16px/20px monospace';
@@ -1127,14 +1141,19 @@ public sealed partial class ScriptModuleTests
             window.__marquee = createMarquee(host);
             // Per label: whether it is marked as cut off, and how far its text is pulled left.
             window.__mq = () => [...host.querySelectorAll('[data-bz-marquee]')]
-                .map(el => (el.hasAttribute('data-truncated') ? 'cut' : 'fits') + ':' + (el.style.textIndent ? Math.round(parseFloat(el.style.textIndent)) : '-')).join(' ');
+                .map(el => (el.hasAttribute('data-truncated') ? 'cut' : 'fits') + ':' + (el.style.textIndent ? parseFloat(el.style.textIndent) : '-')).join(' ');
             await sleep(300);
             const long = document.getElementById('mq-long');
+            // Every position the long label's text takes, noted as it takes it: a question asked in
+            // the middle of a slide can be answered after its end.
+            window.__mqPath = [];
+            new MutationObserver(() => window.__mqPath.push(parseFloat(long.style.textIndent || '0')))
+                .observe(long, { attributes: true, attributeFilter: ['style'] });
             return long.scrollWidth - long.clientWidth;
             """);
         Task<string> State() => page.EvaluateAsync<string>("() => window.__mq()");
-        Task StateIs(string state) => page.WaitForFunctionAsync("state => window.__mq() === state", state, new() { Timeout = 6_000 });
-        Task<double> Indent() => page.EvaluateAsync<double>("() => parseFloat(document.getElementById('mq-long').style.textIndent || '0')");
+        Task StateIs(string state) => page.WaitForFunctionAsync("state => window.__mq() === state", state, new() { Timeout = 15_000 });
+        Task<double[]> Path() => page.EvaluateAsync<double[]>("() => window.__mqPath.splice(0)");
 
         // Only the label whose text does not fit is marked.
         Assert.Equal("cut:- fits:- fits:-", await State());
@@ -1143,15 +1162,18 @@ public sealed partial class ScriptModuleTests
         // Under the pointer its text slides left, a step per frame, until the end of it shows:
         // by exactly what was cut off.
         await page.Mouse.MoveAsync(90, 130);
-        await page.WaitForFunctionAsync("() => parseFloat(document.getElementById('mq-long').style.textIndent || '0') < -5", null, new() { Timeout = 5_000 });
-        var early = await Indent();
-        Assert.InRange(early, -overflow + 1, -5);
         await StateIs($"cut:-{overflow} fits:- fits:-");
+        var path = await Path();
+        Assert.Contains(path, indent => indent > -overflow + 1 && indent < -5);
+        Assert.Equal(path.OrderDescending(), path);
+        Assert.Equal(-overflow, path[^1]);
         // Without the pointer it slides back, and at rest nothing of the slide is left on it.
         await page.Mouse.MoveAsync(600, 600);
-        await page.WaitForFunctionAsync("([low, high]) => { const indent = parseFloat(document.getElementById('mq-long').style.textIndent || '0'); return indent > low && indent < high; }",
-            new[] { -overflow + 5, -5 }, new() { Timeout = 5_000 });
         await StateIs("cut:- fits:- fits:-");
+        path = await Path();
+        Assert.Contains(path, indent => indent > -overflow + 5 && indent < -5);
+        Assert.Equal(path.Order(), path);
+        Assert.Equal(0, path[^1]);
 
         // A label that fits does not move.
         await page.Mouse.MoveAsync(90, 150);
@@ -1186,9 +1208,24 @@ public sealed partial class ScriptModuleTests
         await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.NoPreference });
 
         // Disposed in the middle of a slide: the text is put back, and the pointer starts nothing.
+        // The page does it itself, as soon as the text has moved, to be sure of the middle.
+        await page.EvaluateAsync(
+            """
+            () => {
+                const later = document.getElementById('mq-later');
+                const cut = later.scrollWidth - later.clientWidth;
+                new MutationObserver((_, observer) => {
+                    const indent = parseFloat(later.style.textIndent || '0');
+                    if (indent > -5) return;
+                    observer.disconnect();
+                    window.__mqDisposedAt = { indent, cut };
+                    window.__marquee.dispose();
+                }).observe(later, { attributes: true, attributeFilter: ['style'] });
+            }
+            """);
         await page.Mouse.MoveAsync(90, 170);
-        await page.WaitForFunctionAsync("() => parseFloat(document.getElementById('mq-later').style.textIndent || '0') < -5", null, new() { Timeout = 5_000 });
-        await page.EvaluateAsync("() => window.__marquee.dispose()");
+        await page.WaitForFunctionAsync("() => window.__mqDisposedAt", null, new() { Timeout = 15_000 });
+        Assert.True(await page.EvaluateAsync<bool>("() => window.__mqDisposedAt.indent > -window.__mqDisposedAt.cut + 1"));
         Assert.Equal("fits:- fits:- cut:- cut:-", await State());
         await page.Mouse.MoveAsync(600, 600);
         await page.Mouse.MoveAsync(90, 170);
