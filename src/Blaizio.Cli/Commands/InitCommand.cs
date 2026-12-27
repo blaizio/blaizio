@@ -105,7 +105,7 @@ public sealed class InitCommand : AsyncCommand<InitSettings>
     /// <see cref="InitPlan.StyleNotApplied"/>), for a caller whose own result reports it.</summary>
     internal string? StyleNotApplied { get; private set; }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, InitSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, InitSettings settings, CancellationToken cancellationToken)
     {
         var ct = CliCancellation.Token;
 

@@ -239,6 +239,34 @@ public sealed class DataTableEditingTests(DocsServerFixture fx)
     }
 
     [E2EFact]
+    public async Task Typing_over_a_pick_list_keeps_the_order_of_a_letter_typed_as_the_list_takes_focus()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        // The first letter opens the list and waits until the list has the focus. This types the
+        // second one in the same moment the focus arrives, before the first has been handed over.
+        await page.EvaluateAsync(@"() => {
+            const type = e => {
+                if (e.target.getAttribute('role') !== 'option') return;
+                document.removeEventListener('focusin', type, true);
+                e.target.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true, cancelable: true }));
+            };
+            document.addEventListener('focusin', type, true);
+        }");
+        await Cell(page, Cells, 3, 1).ClickAsync();
+        await page.Keyboard.PressAsync("s");
+        await Assertions.Expect(FocusedOption(page)).ToHaveTextAsync("Software");
+
+        // "so" is Software; searched for as "os" the highlight ended on another option. It can pass
+        // through Software on the way there, so the list gets time to settle before the last look.
+        await page.WaitForTimeoutAsync(200);
+        await Assertions.Expect(FocusedOption(page)).ToHaveTextAsync("Software");
+        await page.Keyboard.PressAsync("Tab");
+        await Assertions.Expect(Cell(page, Cells, 3, 1)).ToHaveTextAsync("Software");
+    }
+
+    [E2EFact]
     public async Task Alt_ArrowDown_and_Space_open_the_list_and_the_mark_opens_it_by_pointer()
     {
         await using var context = await fx.NewContextAsync();

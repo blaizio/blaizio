@@ -1244,20 +1244,25 @@ class DataTableGrid {
     let tries = 0;
     const flush = (): void => {
       if (this.phase !== 'editing' || this.editorEl !== editor || this.typeahead === null) return;
-      const scope = this.editScope();
-      const now = document.activeElement;
-      if (scope && now && now.matches('[role=option]') && this.ownsPopup(scope, now)) {
-        const keys = this.typeahead;
-        this.typeahead = null;
-        for (const key of keys) {
-          (document.activeElement ?? now).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-        }
-        return;
-      }
+      if (this.flushTypeahead()) return;
       if (tries++ < 60) this.typeaheadTimer = window.setTimeout(flush, 16);
       else this.typeahead = null;
     };
     flush();
+  }
+
+  // Types the waiting keys into the list, when it holds the focus. False while they have to wait.
+  private flushTypeahead(): boolean {
+    const scope = this.editScope();
+    const now = document.activeElement;
+    if (this.typeahead === null || !scope || !now?.matches('[role=option]') || !this.ownsPopup(scope, now)) return false;
+    const keys = this.typeahead;
+    this.typeahead = null;
+    clearTimeout(this.typeaheadTimer);
+    for (const key of keys) {
+      (document.activeElement ?? now).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    }
+    return true;
   }
 
   // Where focus goes in an editor: its first field, or the time segment under a double-click. A
@@ -1467,7 +1472,7 @@ class DataTableGrid {
   // Tab does in an editor. Everything else (arrows, type-ahead, Enter) is the popup's own.
   private onPopupKeyDown = (e: KeyboardEvent): void => {
     if (this.phase !== 'editing' || e.defaultPrevented || e.isComposing) return;
-    const target = e.target as Element | null;
+    let target = e.target as Element | null;
     const scope = this.editScope();
     if (!target || !scope || this.container.contains(target) || !this.ownsPopup(scope, target)) return;
     this.syncInput();
@@ -1479,6 +1484,9 @@ class DataTableGrid {
       void this.endEdit(false, 'none');
       return;
     }
+    // The list has the focus and keys typed before that still wait for it: they go first. This key
+    // overtook them otherwise ("so" was searched for as "os"), or acted on the option from before.
+    if (this.flushTypeahead()) target = document.activeElement ?? target;
     if (e.key !== 'Tab') return;
     const option = target.closest<HTMLElement>('[role=option]');
     if (!option) return;

@@ -17,6 +17,18 @@
     </section>
 
     <section>
+        <h2 data-toc class="scroll-mt-20">0.3.10 - A security patch and steadier lists</h2>
+        <p class="@DateClass">December 2026</p>
+        <p>The packages move to ASP.NET Core 10.0.16, which fixes a denial of service vulnerability (<a href="https://github.com/advisories/GHSA-rqwp-67g9-2w53" target="_blank" rel="noreferrer">GHSA-rqwp-67g9-2w53</a>). A project on 0.3.9 gets warning <code>NU1903</code> on restore because of it.</p>
+        <ul>
+            <li>An open Select or menu keeps its highlight when the page moves under a mouse that is not moving. The next arrow key used to start over at the first option, so Enter could choose the wrong one.</li>
+            <li>A Select or menu opened on a busy page takes the keyboard focus even when it is slow to show.</li>
+            <li>Letters typed quickly over a pick list cell in a Data Table are searched for in the order you typed them.</li>
+        </ul>
+        <p><strong>Before you update:</strong> if restore fails with <code>NU1605</code>, move your own <code>Microsoft.AspNetCore.Components.*</code> references to 10.0.16.</p>
+    </section>
+
+    <section>
         <h2 data-toc class="scroll-mt-20">0.3.9 - Theme controls that start right</h2>
         <p class="@DateClass">December 2026</p>
         <p>A theme menu inside a dropdown marked "System" for a moment each time it opened, then moved the mark to the saved choice. On a Blazor Server app the wrong mark could stay for more than half a second. The saved choice is now marked from the first frame.</p>
