@@ -491,6 +491,94 @@ public sealed partial class ScriptModuleTests
     }
 
     [E2EFact]
+    public async Task Menu_keeps_the_highlight_when_it_moves_from_under_a_resting_mouse()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        await page.Mouse.MoveAsync(150, 225);
+        await RunAsync<bool>(page, MenuItemScript +
+            """
+            const { createMenu } = await load('menu');
+            const host = document.createElement('div');
+            // Opens under the mouse, which rests over the first item.
+            host.innerHTML =
+                '<div id="mk" role="menu" tabindex="-1" data-bz-menu-content style="position:fixed;z-index:99999;left:100px;top:210px;width:200px;background:white">' +
+                item('mk-one', 'One') + item('mk-two', 'Two') + item('mk-three', 'Three') + '</div>';
+            document.body.append(host);
+            const menu = document.getElementById('mk');
+            window.__mkEvents = [];
+            for (const type of ['pointerover', 'pointerleave']) menu.addEventListener(type, () => window.__mkEvents.push(type));
+            createMenu(menu, { initialFocus: 'first', typeaheadTimeout: 400, loop: true, isSubmenu: false, triggerSelector: '' }, null);
+            return true;
+            """);
+        Task Reported(string type) =>
+            page.WaitForFunctionAsync("type => window.__mkEvents.includes(type)", type, new() { Timeout = 5_000 });
+
+        // The page shifts and takes the menu with it. The browser reports the mouse as gone from
+        // the menu, though nobody moved it, and the highlight used to go with it: the next arrow
+        // then started over at the first item, and Enter chose that one.
+        await Reported("pointerover");
+        await page.FocusAsync("#mk-two");
+        await page.EvaluateAsync("() => { document.getElementById('mk').style.left = '500px'; }");
+        await Reported("pointerleave");
+        Assert.Equal("mk-two", await ActiveIdAsync(page));
+        Same(["mk-three"], await FocusAfterEachKeyAsync(page, "ArrowDown"));
+
+        // A mouse that really leaves still takes the highlight with it.
+        await page.Mouse.MoveAsync(550, 225);
+        Assert.Equal("mk-one", await ActiveIdAsync(page));
+        await page.Mouse.MoveAsync(900, 600);
+        Assert.Equal("mk", await ActiveIdAsync(page));
+    }
+
+    [E2EFact]
+    public async Task Menu_waits_for_a_surface_that_takes_long_to_show_unless_the_user_has_moved_on()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        var r = await RunAsync<JsonElement>(page, MenuItemScript +
+            """
+            const { createMenu } = await load('menu');
+            const host = document.createElement('div');
+            host.style.cssText = 'position:fixed;z-index:99999;left:40px;top:120px;background:white';
+            const menu = id => '<div id="' + id + '" role="menu" tabindex="-1" data-bz-menu-content style="width:160px;visibility:hidden;transition:none">' +
+                item(id + '-one', 'One') + '</div>';
+            host.innerHTML = '<button id="mw-trigger">Open</button><input id="mw-field">' + menu('mw-slow') + menu('mw-left');
+            document.body.append(host);
+            const active = () => document.activeElement?.id ?? '';
+            // Shown only after the regular tries are over: 30 of 16 ms, twice that on a page whose
+            // timers the browser has slowed down.
+            const open = async (id, meanwhile) => {
+                document.getElementById('mw-trigger').focus();
+                const instance = createMenu(document.getElementById(id),
+                    { initialFocus: 'first', typeaheadTimeout: 400, loop: true, isSubmenu: false, triggerSelector: '#mw-trigger' }, null);
+                await sleep(200);
+                meanwhile?.();
+                await sleep(1800);
+                document.getElementById(id).style.visibility = 'visible';
+                await sleep(200);
+                const at = active();
+                instance.dispose();
+                return at;
+            };
+            const result = {
+                slow: await open('mw-slow'),
+                movedOn: await open('mw-left', () => document.getElementById('mw-field').focus()),
+            };
+            host.remove();
+            return result;
+            """);
+
+        // A page too busy to place the menu in time used to leave it open with the keyboard still
+        // on its trigger, where the arrows did nothing.
+        Assert.Equal("mw-slow-one", r.GetProperty("slow").GetString());
+        // The user went on to a field in the meantime: the menu does not pull them back.
+        Assert.Equal("mw-field", r.GetProperty("movedOn").GetString());
+    }
+
+    [E2EFact]
     public async Task Submenu_that_arrives_late_leaves_the_highlight_where_the_user_took_it()
     {
         await using var context = await fx.NewContextAsync();
