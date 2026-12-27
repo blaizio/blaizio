@@ -24,6 +24,8 @@ lockstep under one version.
 - **Select, Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): a list opened on a busy page
   takes the keyboard focus even when its first frame takes longer than half a second. The list
   opened with the focus still on its trigger, and the arrow keys did nothing.
+- **Data Table** (Blaizio.Base): letters typed quickly over a pick list cell are searched for in the
+  order they were typed. A letter could overtake the one before it, so "so" was read as "os".
 
 ## 0.3.9 - 2026-12-03
 
