@@ -545,8 +545,10 @@ public sealed partial class ScriptModuleTests
             host.style.cssText = 'position:fixed;z-index:99999;left:40px;top:120px;background:white';
             const menu = id => '<div id="' + id + '" role="menu" tabindex="-1" data-bz-menu-content style="width:160px;visibility:hidden;transition:none">' +
                 item(id + '-one', 'One') + '</div>';
-            host.innerHTML = '<button id="mw-trigger">Open</button><input id="mw-field">' + menu('mw-slow') + menu('mw-left');
+            host.innerHTML = '<button id="mw-trigger">Open</button><input id="mw-field">' + menu('mw-slow') + menu('mw-after') + menu('mw-left');
             document.body.append(host);
+            // An item that transitions its visibility is still hidden when its surface shows.
+            document.getElementById('mw-after-one').style.setProperty('transition', 'visibility 10ms linear 300ms', 'important');
             const active = () => document.activeElement?.id ?? '';
             // Shown only after the regular tries are over: 30 of 16 ms, twice that on a page whose
             // timers the browser has slowed down.
@@ -558,13 +560,16 @@ public sealed partial class ScriptModuleTests
                 meanwhile?.();
                 await sleep(1800);
                 document.getElementById(id).style.visibility = 'visible';
-                await sleep(200);
+                // The outcome is waited for where focus should move: a slow machine runs these timers late.
+                if (meanwhile) await sleep(700);
+                else for (let waited = 0; waited < 5000 && active() !== id + '-one'; waited += 20) await sleep(20);
                 const at = active();
                 instance.dispose();
                 return at;
             };
             const result = {
                 slow: await open('mw-slow'),
+                after: await open('mw-after'),
                 movedOn: await open('mw-left', () => document.getElementById('mw-field').focus()),
             };
             host.remove();
@@ -574,6 +579,8 @@ public sealed partial class ScriptModuleTests
         // A page too busy to place the menu in time used to leave it open with the keyboard still
         // on its trigger, where the arrows did nothing.
         Assert.Equal("mw-slow-one", r.GetProperty("slow").GetString());
+        // The surface showed a moment before its item did: the wait goes on until the item can take it.
+        Assert.Equal("mw-after-one", r.GetProperty("after").GetString());
         // The user went on to a field in the meantime: the menu does not pull them back.
         Assert.Equal("mw-field", r.GetProperty("movedOn").GetString());
     }
