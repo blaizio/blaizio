@@ -214,11 +214,13 @@ class Menu {
   };
 
   /**
-   * Whether the opening focus is still to come after the regular attempts: the surface is hidden,
+   * Whether the opening focus is still to come after the regular attempts: its target is hidden,
    * which is why it refused the focus, and the user has not gone anywhere else in the meantime.
+   * The target is asked and not the surface, because an item can stay hidden for a moment after its
+   * surface has shown: a style that transitions every property transitions the inherited visibility.
    */
   private waitsForSurface(): boolean {
-    if (getComputedStyle(this.container).visibility !== 'hidden') return false;
+    if (getComputedStyle(this.initialTarget() ?? this.container).visibility !== 'hidden') return false;
     const active = document.activeElement;
     if (active && active !== document.body && !this.trigger()?.contains(active)) return false;
     this.focusDeadline ||= Date.now() + HIDDEN_WAIT_MS;
