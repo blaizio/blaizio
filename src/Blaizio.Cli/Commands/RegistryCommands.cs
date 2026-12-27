@@ -382,7 +382,7 @@ public sealed class RegistryValidateSettings : GlobalSettings
 public sealed class RegistryValidateCommand : AsyncCommand<RegistryValidateSettings>
 {
     /// <inheritdoc />
-    protected override async Task<int> ExecuteAsync(CommandContext context, RegistryValidateSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, RegistryValidateSettings settings, CancellationToken cancellationToken)
     {
         var ct = CliCancellation.Token;
         var manifestPath = Path.GetFullPath(Path.Combine(settings.ResolvedCwd, settings.Manifest));

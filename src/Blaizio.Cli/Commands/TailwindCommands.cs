@@ -176,7 +176,7 @@ public sealed class TailwindFetchCommand : AsyncCommand<TailwindFetchSettings>
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
     /// <inheritdoc />
-    protected override async Task<int> ExecuteAsync(CommandContext context, TailwindFetchSettings settings, CancellationToken cancellationToken)
+    public override async Task<int> ExecuteAsync(CommandContext context, TailwindFetchSettings settings, CancellationToken cancellationToken)
     {
         var ct = CliCancellation.Token;
         var musl = settings.Musl || TailwindBinary.IsMusl();
