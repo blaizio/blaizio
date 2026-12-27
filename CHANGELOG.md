@@ -8,6 +8,10 @@ lockstep under one version.
 
 ## Unreleased
 
+### Fixed
+- **CLI build**: registry files always get LF line endings, so a registry built on Windows matches
+  one built on Linux.
+
 ## 0.3.10 - 2026-12-27
 
 A security patch: the packages move to ASP.NET Core 10.0.16. Open lists and menus also keep the
