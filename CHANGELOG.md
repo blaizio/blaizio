@@ -8,6 +8,10 @@ lockstep under one version.
 
 ## Unreleased
 
+### Fixed
+- **CLI update**: warns when project source files still use the pre-split `Icons.Outline.*` or
+  `Icons.Filled.*` names and explains the `Tabler.*` migration.
+
 ## 0.3.10 - 2026-12-27
 
 A security patch: the packages move to ASP.NET Core 10.0.16. Open lists and menus also keep the
