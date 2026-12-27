@@ -8,6 +8,12 @@ lockstep under one version.
 
 ## Unreleased
 
+## 0.3.10 - 2026-12-27
+
+A security patch: the packages move to ASP.NET Core 10.0.16. Open lists and menus also keep the
+keyboard where you left it when the page moves or is busy. Update the tool
+(`dotnet tool update -g Blaizio.Cli`), then run `blaizio update`.
+
 ### Changed
 - **Dependencies**: the packages and `blaizio new` move to ASP.NET Core 10.0.16 (was 10.0.14), a
   security patch for a denial of service vulnerability
