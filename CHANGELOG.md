@@ -8,6 +8,12 @@ lockstep under one version.
 
 ## Unreleased
 
+## 0.3.10 - 2026-12-27
+
+A security patch: the packages move to ASP.NET Core 10.0.16. Open lists and menus also keep the
+keyboard where you left it when the page moves or is busy. Update the tool
+(`dotnet tool update -g Blaizio.Cli`), then run `blaizio update`.
+
 ### Changed
 - **Dependencies**: the packages and `blaizio new` move to ASP.NET Core 10.0.16 (was 10.0.14), a
   security patch for a denial of service vulnerability
@@ -16,6 +22,16 @@ lockstep under one version.
   `NU1605`, move your `Microsoft.AspNetCore.Components.*` references to 10.0.16.
 - **Dependencies**: `Spectre.Console.Cli` 0.57.2 (was 0.55.1-alpha.0.7), `Spectre.Console`
   0.57.3-alpha.0.58 (was alpha.0.19) and `ModelContextProtocol.Core` 2.4.1 (was 2.3.1) in the CLI.
+
+### Fixed
+- **Select, Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): the highlight stays when the
+  page moves an open list from under a mouse that is not moving. It was cleared, so the next arrow
+  key started over at the first option and Enter chose that one.
+- **Select, Dropdown Menu, Context Menu, Menubar** (Blaizio.Base): a list opened on a busy page
+  takes the keyboard focus even when its first frame takes longer than half a second. The list
+  opened with the focus still on its trigger, and the arrow keys did nothing.
+- **Data Table** (Blaizio.Base): letters typed quickly over a pick list cell are searched for in the
+  order they were typed. A letter could overtake the one before it, so "so" was read as "os".
 
 ## 0.3.9 - 2026-12-03
 
