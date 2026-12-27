@@ -90,6 +90,34 @@ public class BuildCommandTests
     }
 
     [Fact]
+    public async Task Registry_file_content_is_normalized_to_lf()
+    {
+        using var dir = new TempDir();
+        dir.Write("src/registry.json",
+            """
+            {
+              "name": "test",
+              "items": [
+                {
+                  "name": "button",
+                  "type": "registry:ui",
+                  "files": [{ "path": "Button/BzButton.razor", "type": "registry:ui" }]
+                }
+              ]
+            }
+            """);
+        dir.Write("src/Button/BzButton.razor", "<button>\r\n  x\r\n</button>\r\n");
+
+        var result = await App().RunAsync("build", "./src/registry.json", "-o", "./r", "-s", "-c", dir.Path);
+
+        Assert.Equal(0, result.ExitCode);
+        using var item = JsonDocument.Parse(File.ReadAllText(dir.Combine("r", "button.json")));
+        var content = item.RootElement.GetProperty("files").EnumerateArray().Single().GetProperty("content").GetString()!;
+        Assert.Equal("<button>\n  x\n</button>\n", content);
+        Assert.DoesNotContain('\r', content);
+    }
+
+    [Fact]
     public async Task Styles_next_to_the_manifest_emit_per_style_inlined_variants()
     {
         using var dir = new TempDir();
