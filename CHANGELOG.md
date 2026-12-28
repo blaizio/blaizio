@@ -16,6 +16,9 @@ lockstep under one version.
   `ModelContextProtocol.Core` 2.5.0 (was 2.4.1) in the CLI.
 
 ### Fixed
+- **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
+  keyboard focus is. It only worked while the trigger had the focus
+  ([#23](https://github.com/blaizio/blaizio/issues/23)).
 - **CLI build**: registry files always get LF line endings, so a registry built on Windows matches
   one built on Linux.
 

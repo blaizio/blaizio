@@ -773,7 +773,7 @@ public class OverlaySurfaceScriptTests : BunitContext
         ["dialog", "popover", "hover-card", "tooltip", "select", "combobox", "dropdown-menu", "context-menu", "menubar"];
 
     private static readonly string[] Factories =
-        ["createPresence", "createPositioning", "createDismissableLayer", "createMenu", "createPortal", "createFocusScope"];
+        ["createPresence", "createPositioning", "createDismissableLayer", "createEscapeDismiss", "createMenu", "createPortal", "createFocusScope"];
 
     private Stage _stage = new();
 
@@ -1010,7 +1010,7 @@ public class OverlaySurfaceScriptTests : BunitContext
     [Theory, MemberData(nameof(Families))]
     public async Task Modules_that_load_after_the_surface_was_taken_away_create_nothing(string family)
     {
-        string[] modules = ["presence.js", "positioning.js", "dismissableLayer.js", "menu.js", "portal.js"];
+        string[] modules = ["presence.js", "positioning.js", "dismissableLayer.js", "tooltip.js", "menu.js", "portal.js"];
         foreach (var module in modules) _js.HoldImport(module);
         var cut = Start(family, subOpen: true);
 

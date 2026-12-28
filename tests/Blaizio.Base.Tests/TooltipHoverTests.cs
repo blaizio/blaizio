@@ -180,6 +180,33 @@ public class TooltipHoverTests : BunitContext
         Assert.Equal("closed", TipState(cut));
     }
 
+    // The focus is somewhere else on the page, so the trigger never gets the key: the script hears
+    // it on the document and calls back.
+    [Fact]
+    public async Task Escape_heard_by_the_script_closes_a_tooltip_the_pointer_opened()
+    {
+        var module = JSInterop.SetupModule("./_content/blaizio.base/dist/tooltip.js");
+        module.Mode = JSRuntimeMode.Loose;
+        var cut = RenderTooltip();
+        Assert.Empty(module.Invocations["createEscapeDismiss"]); // nothing to close yet
+
+        await Enter(cut);
+        cut.Render();
+        Assert.Single(module.Invocations["createEscapeDismiss"]);
+
+        var content = cut.FindComponent<BaseTooltipContent>().Instance;
+        await cut.InvokeAsync(content.OnDismissRequested);
+        Assert.Equal("closed", TipState(cut));
+        Assert.False(Trigger(cut).HasAttribute("aria-describedby"));
+
+        // Heard once more while the exit animation plays: it stays closed, and the next hover opens it.
+        await cut.InvokeAsync(content.OnDismissRequested);
+        Assert.Equal("closed", TipState(cut));
+        await Leave(cut);
+        await Enter(cut);
+        Assert.Equal("open", TipState(cut));
+    }
+
     [Fact]
     public async Task A_disabled_tooltip_does_not_open_on_hover()
     {

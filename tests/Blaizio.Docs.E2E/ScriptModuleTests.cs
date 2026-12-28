@@ -484,6 +484,54 @@ public sealed partial class ScriptModuleTests(DocsServerFixture fx)
     }
 
     [E2EFact]
+    public async Task An_open_tooltip_hears_Escape_and_leaves_the_surface_beneath_as_it_is()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await OpenAsync(context);
+
+        await RunAsync<bool>(page,
+            """
+            const { createDismissableLayer } = await load('dismissableLayer');
+            const { createEscapeDismiss } = await load('tooltip');
+            const host = document.createElement('div');
+            host.innerHTML = '<div id="tip-popover">popover <input id="tip-field"></div>';
+            document.body.prepend(host);
+            // A control that keeps its keys to itself.
+            host.querySelector('#tip-field').addEventListener('keydown', e => e.stopPropagation());
+            const popover = recorder(), tooltip = recorder();
+            window.__popoverCalls = popover.calls;
+            window.__tipCalls = tooltip.calls;
+            createDismissableLayer(host.querySelector('#tip-popover'), popover, { anchorSelector: null, dismissOnEscape: true });
+            window.__tip = createEscapeDismiss(tooltip);
+            return true;
+            """);
+        // "popover calls,tooltip calls"
+        Task<string> Calls() =>
+            page.EvaluateAsync<string>("() => `${window.__popoverCalls.length},${window.__tipCalls.length}`");
+
+        // Other keys, and an Escape that ends a text composition, are not for the tooltip.
+        await page.FocusAsync("#tip-field");
+        await page.Keyboard.PressAsync("a");
+        await page.EvaluateAsync(
+            "() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }))");
+        Assert.Equal("0,0", await Calls());
+
+        // The popover is still the topmost layer: a press outside closes it with a tooltip showing.
+        await page.Mouse.ClickAsync(600, 400);
+        Assert.Equal("1,0", await Calls());
+
+        // Both hear Escape, from a control that stops the key as well.
+        await page.FocusAsync("#tip-field");
+        await page.Keyboard.PressAsync("Escape");
+        Assert.Equal("2,1", await Calls());
+
+        // The tooltip is gone, and so is its listener.
+        await page.EvaluateAsync("() => window.__tip.dispose()");
+        await page.Keyboard.PressAsync("Escape");
+        Assert.Equal("3,1", await Calls());
+    }
+
+    [E2EFact]
     public async Task A_dialog_takes_its_place_above_a_surface_that_was_open_before_it()
     {
         await using var context = await fx.NewContextAsync();
