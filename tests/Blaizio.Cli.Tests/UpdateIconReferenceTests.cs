@@ -2,6 +2,7 @@ using Blaizio.Cli.Commands;
 using Blaizio.Cli.Infrastructure;
 using Spectre.Console;
 using Xunit;
+using Xunit.Sdk;
 
 namespace Blaizio.Cli.Tests;
 
@@ -28,6 +29,37 @@ public sealed class UpdateIconReferenceTests
         dir.Write("Pages/Other.cs", "var icon = Tabler.Filled.Search;\n");
 
         Assert.Equal(0, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Path, "Components/Ui"));
+    }
+
+    [Fact]
+    public void Skips_node_modules_when_scanning_for_legacy_icons()
+    {
+        using var dir = new TempDir();
+        dir.Write("Pages/Home.razor", "var icon = Icons.Outline.Home;\n");
+        dir.Write("node_modules/package/Generated.razor", "var icon = Icons.Outline.Generated;\n");
+
+        Assert.Equal(1, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Path, "Components/Ui"));
+    }
+
+    [Fact]
+    public void Skips_directory_links_that_loop_back_to_the_project()
+    {
+        using var dir = new TempDir();
+        dir.Write("Pages/Home.razor", "var icon = Icons.Outline.Home;\n");
+        var loopFolder = dir.Combine("loop");
+        Directory.CreateDirectory(loopFolder);
+        var link = Path.Combine(loopFolder, "back");
+
+        try
+        {
+            Directory.CreateSymbolicLink(link, dir.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            SkipException.ForSkip($"Directory links are unavailable in this test environment: {ex.Message}");
+        }
+
+        Assert.Equal(1, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Path, "Components/Ui"));
     }
 
     [Fact]

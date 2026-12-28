@@ -230,31 +230,77 @@ public sealed partial class UpdateCommand : ProjectCommand<UpdateSettings>
         var projectPath = Path.GetFullPath(projectDirectory);
         var outputPath = Path.GetFullPath(Path.Combine(projectPath, outputDirectory));
         var count = 0;
+        var directories = new Stack<string>();
+        directories.Push(projectPath);
 
-        foreach (var file in Directory.EnumerateFiles(projectPath, "*", SearchOption.AllDirectories))
+        while (directories.TryPop(out var directory))
         {
-            if (!IsSourceFile(file) || IsExcludedSourcePath(projectPath, outputPath, file))
-                continue;
-
             try
             {
-                if (File.ReadLines(file).Any(line => OutdatedIconReference().IsMatch(line)))
-                    count++;
+                foreach (var file in Directory.EnumerateFiles(directory, "*", s_sourceScanEnumerationOptions))
+                {
+                    if (!IsSourceFile(file) || IsExcludedSourcePath(projectPath, outputPath, file))
+                        continue;
+
+                    try
+                    {
+                        if (File.ReadLines(file).Any(line => OutdatedIconReference().IsMatch(line)))
+                            count++;
+                    }
+                    catch (IOException)
+                    {
+                        // A locked or disappearing source file should not make an otherwise
+                        // completed update fail. The scan is best effort and reports only files
+                        // it could inspect.
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        // See the IOException case above. Generated and system-owned files can
+                        // be present under a project root without being readable by the process.
+                    }
+                }
             }
             catch (IOException)
             {
-                // A locked or disappearing source file should not make an otherwise completed
-                // update fail. The scan is best effort and reports only files it could inspect.
+                // An inaccessible or disappearing directory should not make an otherwise
+                // completed update fail. The scan is best effort.
             }
             catch (UnauthorizedAccessException)
             {
-                // See the IOException case above. Generated and system-owned folders can be
-                // present under a project root without being readable by the current process.
+                // See the IOException case above. EnumerationOptions also skips inaccessible
+                // entries where the platform can identify them before opening the directory.
+            }
+
+            try
+            {
+                foreach (var child in Directory.EnumerateDirectories(directory, "*", s_sourceScanEnumerationOptions))
+                {
+                    var name = Path.GetFileName(child);
+                    if (!ProjectDiscovery.IsPrunedDirectory(name) && !IsUnderDirectory(outputPath, child))
+                        directories.Push(child);
+                }
+            }
+            catch (IOException)
+            {
+                // A directory can disappear or become unavailable between the file and child
+                // enumerations. Continue with the rest of the best-effort scan.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // See the IOException case above.
             }
         }
 
         return count;
     }
+
+    private static readonly EnumerationOptions s_sourceScanEnumerationOptions = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        RecurseSubdirectories = false,
+        ReturnSpecialDirectories = false,
+    };
 
     /// <summary>Builds the warning shown after an update finds pre-split icon references.</summary>
     internal static string? OutdatedIconReferenceWarning(int fileCount) => fileCount > 0
