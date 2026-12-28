@@ -142,7 +142,7 @@ public abstract class FloatingSurfaceBase : PresenceSurfaceBase
         StateHasChanged();
     }
 
-    /// <summary>Called by the dismissable layer when the surface is to be dismissed.</summary>
+    /// <summary>Called by the script that watches for a dismissal (the dismissable layer, a tooltip's Escape listener).</summary>
     [JSInvokable]
     public virtual Task OnDismissRequested() => RequestCloseAsync();
 }
