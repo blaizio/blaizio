@@ -16,7 +16,13 @@
  * regaining focus is the restore, not the user, so it never opens. The stamp is taken on the
  * focusin event itself (synchronously, at module scope), because the interop call asking about
  * it arrives a round-trip later.
+ *
+ * createEscapeDismiss: closes an open tooltip on Escape wherever the focus is. A tooltip opened by
+ * the pointer has the focus somewhere else on the page, so the trigger's own key handler never
+ * hears the key.
  */
+
+import { invokeDotNet } from './core';
 
 let windowFocusedAt = -Infinity;
 let focusinWasTabReturn = false;
@@ -37,3 +43,19 @@ export const hasVisibleFocus = (anchorId: string): boolean => {
   const el = document.querySelector(`[data-bz-tooltip-anchor='${anchorId}']`);
   return el instanceof HTMLElement && el.matches(':focus-visible');
 };
+
+/**
+ * Reports Escape for as long as the tooltip is there. Not a dismissable layer: the topmost layer is
+ * the only one that answers, so a tooltip on that stack would keep a press outside from closing the
+ * popover beneath it. The key is not consumed either, a dialog around the trigger closes on it as
+ * it does with no tooltip showing.
+ */
+export function createEscapeDismiss(dotNetRef: DotNetReference): { dispose(): void } {
+  const onKeyDown = (event: KeyboardEvent): void => {
+    // An Escape that ends a text composition belongs to the input method.
+    if (event.key === 'Escape' && !event.isComposing) void invokeDotNet(dotNetRef, 'OnDismissRequested');
+  };
+  // Capture phase: a control that stops the key on its way up does not keep the tooltip open.
+  document.addEventListener('keydown', onKeyDown, true);
+  return { dispose: () => document.removeEventListener('keydown', onKeyDown, true) };
+}

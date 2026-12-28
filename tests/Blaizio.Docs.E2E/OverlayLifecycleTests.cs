@@ -377,6 +377,40 @@ public sealed class OverlayLifecycleTests(DocsServerFixture fx)
     }
 
     [E2ETheory]
+    [InlineData("docs/components/tooltip", "[data-slot=tooltip-trigger]", "[data-slot=tooltip-content]")]
+    [InlineData("docs/components/hover-card", "[data-slot=hover-card-trigger]", "[data-slot=hover-card-content]")]
+    public async Task Escape_closes_what_the_pointer_opened_while_the_focus_is_elsewhere(
+        string route, string triggerSelector, string surfaceSelector)
+    {
+        await using var context = await fx.NewContextAsync();
+        var (page, errors) = await OpenAsync(context, route);
+        await page.EvaluateAsync(
+            """
+            () => {
+                const field = document.createElement('input');
+                field.id = 'elsewhere';
+                field.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99';
+                document.body.append(field);
+                field.focus({ preventScroll: true });
+            }
+            """);
+
+        await OpenSurfaceAsync(page, triggerSelector, surfaceSelector, "hover");
+        await Assertions.Expect(page.Locator("#elsewhere")).ToBeFocusedAsync();
+
+        // Content that hovering brings up has to go away without moving the pointer or the focus
+        // (WCAG 1.4.13).
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(page.Locator(surfaceSelector)).ToHaveCountAsync(0);
+        await Assertions.Expect(page.Locator("#elsewhere")).ToBeFocusedAsync();
+
+        // A new hover opens it again.
+        await page.Mouse.MoveAsync(0, 0);
+        await OpenSurfaceAsync(page, triggerSelector, surfaceSelector, "hover");
+        Assert.Empty(errors);
+    }
+
+    [E2ETheory]
     [InlineData("docs/components/dialog", "[data-slot=dialog-trigger]", "[data-slot=dialog-content]", "click")]
     [InlineData("docs/components/popover", "[data-slot=popover-trigger]", "[data-slot=popover-content]", "click")]
     [InlineData("docs/components/select", "[data-slot=select-trigger]", "[data-slot=select-content]:not([hidden])", "click")]

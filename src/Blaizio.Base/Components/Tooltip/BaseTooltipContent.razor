@@ -5,8 +5,8 @@
     (@floating-ui/dom) which keeps it on-screen and writes its left/top. Presence-managed like a
     dialog - it stays rendered with data-state="closed" while the style's exit animation plays,
     removed on ts/presence.ts's animationend report. data-side/data-align reflect the resolved
-    placement (JS reports them back when they flip, so Blazor owns those attributes). The lifecycle
-    lives in FloatingSurfaceBase.
+    placement (JS reports them back when they flip, so Blazor owns those attributes). Escape closes it
+    wherever the focus is (ts/tooltip.ts). The lifecycle lives in FloatingSurfaceBase.
 *@
 
 @if (Present)
@@ -53,6 +53,22 @@
     protected override double PreferredSideOffset => SideOffset;
     protected override double PreferredAlignOffset => AlignOffset;
     protected override bool RenderInline => Inline;
+
+    // Opened by the pointer, the tooltip has the focus elsewhere: the trigger's key handler does
+    // not hear Escape, so the document is listened to while the tooltip is there.
+    private readonly SurfaceScript _escape = new();
+
+    private protected override SurfaceScript[] Scripts => [_escape, .. base.Scripts];
+
+    private protected override void ClaimScripts()
+    {
+        base.ClaimScripts();
+        if (!_escape.Claimed)
+            _escape.Claim(Js, "./_content/blaizio.base/dist/tooltip.js", "createEscapeDismiss", SelfReference);
+    }
+
+    protected override Task RequestCloseAsync() =>
+        Tooltip is null ? Task.CompletedTask : Tooltip.Close.InvokeAsync();
 
     protected override async ValueTask OnClosedAsync() => await OnExitComplete.InvokeAsync();
 

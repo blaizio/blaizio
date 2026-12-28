@@ -8,7 +8,19 @@ lockstep under one version.
 
 ## Unreleased
 
+### Changed
+- **Dependencies**: `@floating-ui/dom` 1.8.1 (was 1.8.0) in Blaizio.Base, which places every popup,
+  menu and tooltip. It corrects positions inside scaled containers and under the CSS `zoom`
+  property, and avoids "ResizeObserver loop completed with undelivered notifications" errors.
+- **Dependencies**: `Spectre.Console` 0.57.3-alpha.0.75 (was alpha.0.58) and
+  `ModelContextProtocol.Core` 2.5.0 (was 2.4.1) in the CLI.
+
 ### Fixed
+- **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
+  keyboard focus is. It only worked while the trigger had the focus
+  ([#23](https://github.com/blaizio/blaizio/issues/23)).
+- **CLI build**: registry files always get LF line endings, so a registry built on Windows matches
+  one built on Linux.
 - **CLI update**: warns when project source files still use the pre-split `Icons.Outline.*` or
   `Icons.Filled.*` names and explains the `Tabler.*` migration.
 
