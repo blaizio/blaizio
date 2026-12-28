@@ -733,6 +733,7 @@ public sealed class DataTableEditingTests(DocsServerFixture fx)
         await page.Keyboard.PressAsync("Enter");
         var sheet = DocsServerFixture.VisibleDialog(page);
         await DocsServerFixture.WaitForDialogFocusAsync(page);
+        await DocsServerFixture.WaitForEntryAsync(sheet);
 
         // Right edge in a left-to-right page, left edge in a right-to-left one (a reserved
         // scrollbar gutter may sit between the sheet and the window's edge).

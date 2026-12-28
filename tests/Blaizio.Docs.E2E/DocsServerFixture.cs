@@ -232,6 +232,14 @@ public sealed class DocsServerFixture : IAsyncLifetime
     public static Task WaitForDialogFocusAsync(IPage page) =>
         page.WaitForFunctionAsync("() => document.activeElement?.closest('[role=dialog]') != null");
 
+    /// <summary>
+    /// Wait until <paramref name="surface"/> has played its entry animation, before its position is
+    /// measured. The focus lands inside while the entry is still at its start, where a sheet is off
+    /// the screen. Reduced motion makes the entry short, not absent.
+    /// </summary>
+    public static Task WaitForEntryAsync(ILocator surface) =>
+        surface.EvaluateAsync("s => Promise.allSettled(s.getAnimations().map(a => a.finished)).then(() => null)");
+
     public async Task DisposeAsync()
     {
         if (ScriptCoverage.Enabled) await ScriptCoverage.WriteAsync();
