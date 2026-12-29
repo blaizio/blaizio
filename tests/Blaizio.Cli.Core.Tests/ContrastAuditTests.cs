@@ -143,10 +143,8 @@ public class ContrastAuditTests
     [MemberData(nameof(Themes))]
     public void The_focus_indicator_is_visible_in_every_theme(string theme)
     {
-        // A theme file opens with a comment and scopes its blocks to .preset-x; the audit reads the shape
-        // a project's tokens file has.
+        // A theme file scopes its blocks to .preset-x; the audit reads the shape a project's tokens file has.
         var css = File.ReadAllText(Path.Combine(StylesFolder(), $"{theme}.css"));
-        css = css[css.IndexOf($".{theme} {{", StringComparison.Ordinal)..];
         var report = ContrastAudit.Run(css.Replace($".{theme}.dark", ".dark").Replace($".{theme}", ":root"));
 
         var focus = report.Findings.Where(f => f.Label.EndsWith("(focus)", StringComparison.Ordinal)).ToList();
