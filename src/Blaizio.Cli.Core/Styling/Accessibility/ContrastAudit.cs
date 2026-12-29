@@ -35,8 +35,9 @@ public sealed record ContrastReport(
 /// WCAG AA contrast audit over a tokens file's <c>:root</c>/<c>.dark</c> values — what
 /// <c>blaizio contrast</c> runs after the user re-themes. Checks the pairs the components
 /// actually paint: every foreground-on-surface token pair, the tokens used as TEXT directly on
-/// the page background (muted-foreground, primary links, the status colors), the focus ring as
-/// non-text UI (3:1), and the button's dark-mode derived fill
+/// the page background (muted-foreground, primary links, the status colors), the focus indicator as
+/// non-text UI (3:1: the ring on the page, the inner line on a primary fill), and the button's
+/// dark-mode derived fill
 /// (<c>color-mix(in oklab, primary 85%, black)</c>) under <c>primary-foreground</c>.
 /// Pairs whose tokens are missing are skipped (not every project defines the sidebar set);
 /// values that aren't parseable literals are reported as unchecked instead of guessed at.
@@ -99,6 +100,10 @@ public static class ContrastAudit
 
             // The visible focus indicator: WCAG 1.4.11 non-text contrast.
             Measure(map, mode, "ring", "background", NonText, findings, unparsed, label: "ring on background (focus)");
+
+            // The ring shares its hue with a primary fill, so a filled control draws a line in its
+            // label color between the two. Checkbox, radio and switch paint the raw primary in both modes.
+            Measure(map, mode, "primary-foreground", "primary", NonText, findings, unparsed, label: "inner line on primary (focus)");
         }
 
         // The default button's dark fill is derived, not a token: primary deepened 15% toward

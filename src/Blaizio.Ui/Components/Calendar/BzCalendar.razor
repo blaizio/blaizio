@@ -253,7 +253,7 @@
     };
 
     private const string NavButton =
-        "absolute top-0 z-10 inline-flex size-(--cell-size) items-center justify-center rounded-md bg-transparent p-0 text-sm " +
+        "absolute top-0 z-10 inline-flex size-(--cell-size) items-center justify-center rounded-md border border-transparent bg-transparent p-0 text-sm " +
         "font-medium transition-colors outline-none select-none hover:bg-accent hover:text-accent-foreground " +
         "focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-ring " +
         "aria-disabled:pointer-events-none aria-disabled:opacity-50 " +
@@ -266,7 +266,7 @@
         "[&[data-range-end]]:bg-accent [&[data-range-end]]:rounded-r-(--cell-radius)";
 
     private const string DayButton =
-        "relative flex aspect-square size-auto w-full min-w-(--cell-size) items-center justify-center " +
+        "relative flex aspect-square size-auto w-full min-w-(--cell-size) items-center justify-center border border-transparent " +
         "rounded-(--cell-radius) text-sm leading-none font-normal transition-colors outline-none select-none " +
         "hover:bg-accent hover:text-accent-foreground " +
         "focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-ring " +
@@ -283,6 +283,10 @@
         "dark:data-[selected-single]:hover:bg-[color-mix(in_oklab,var(--primary)_85%,black)] " +
         "dark:data-[range-start]:bg-[color-mix(in_oklab,var(--primary)_85%,black)] " +
         "dark:data-[range-end]:bg-[color-mix(in_oklab,var(--primary)_85%,black)] " +
+        // Focus on a filled day, like the filled button: a line in the label color, then a solid ring.
+        "data-[selected-single]:focus-visible:border-current data-[selected-single]:focus-visible:ring-ring " +
+        "data-[range-start]:focus-visible:border-current data-[range-start]:focus-visible:ring-ring " +
+        "data-[range-end]:focus-visible:border-current data-[range-end]:focus-visible:ring-ring " +
         "data-[today]:data-[selected-single]:text-primary-foreground " +
         "data-[today]:data-[range-start]:text-primary-foreground data-[today]:data-[range-end]:text-primary-foreground " +
         "data-[today]:data-[range-middle]:text-accent-foreground " +

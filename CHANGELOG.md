@@ -14,8 +14,16 @@ lockstep under one version.
   property, and avoids "ResizeObserver loop completed with undelivered notifications" errors.
 - **Dependencies**: `Spectre.Console` 0.57.3-alpha.0.75 (was alpha.0.58) and
   `ModelContextProtocol.Core` 2.5.0 (was 2.4.1) in the CLI.
+- **`blaizio contrast`** also measures the focus line on a primary fill (`--primary-foreground` on
+  `--primary`, 3:1, light and dark). A custom theme that misses it now fails the audit.
 
 ### Fixed
+- **Focus ring**: keyboard focus is clearly visible on every primary-filled control: buttons, checked
+  checkboxes, radios and switches, selected calendar days, badges, chat bubbles and the current
+  carousel dot. The ring had the color of the fill. A thin line in the label color now separates the
+  two, and the ring is solid ([#22](https://github.com/blaizio/blaizio/issues/22)).
+- **Button**: the focus border of the destructive, success, warning and info buttons is solid, and the
+  outline button's focus border shows in dark mode in the Ember, Spark and Forge styles.
 - **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
   keyboard focus is. It only worked while the trigger had the focus
   ([#23](https://github.com/blaizio/blaizio/issues/23)).
