@@ -125,6 +125,31 @@ public partial class InlinedMergeTests
         Assert.DoesNotContain("after:text-muted-foreground", merged);
     }
 
+    // The docs can't show this going wrong: there the sheets' specificity decides, here the last class does.
+    [Theory]
+    [MemberData(nameof(Styles))]
+    public void Focus_stays_visible_on_a_filled_and_on_a_status_button(string style)
+    {
+        var inliner = CreateFor(style);
+        var filled = Classes(Tw.Merge(inliner.Resolve("bz-button"), inliner.Resolve("bz-button-variant-default")));
+        Assert.Equal(["focus-visible:border-current"], Focus(filled, "focus-visible:border-"));
+        Assert.Equal(["dark:focus-visible:border-current"], Focus(filled, "dark:focus-visible:border-"));
+        Assert.Equal(["focus-visible:ring-2", "focus-visible:ring-ring"], Focus(filled, "focus-visible:ring-"));
+
+        foreach (var status in Statuses)
+        {
+            var merged = Classes(Tw.Merge(inliner.Resolve("bz-button"), inliner.Resolve($"bz-button-variant-{status}")));
+            Assert.Equal([$"focus-visible:border-{status}"], Focus(merged, "focus-visible:border-"));
+            Assert.Equal([$"dark:focus-visible:border-{status}"], Focus(merged, "dark:focus-visible:border-"));
+
+            // A colored checkbox sets its border per color, and that rule outranks the plain one.
+            Assert.Contains($"data-[color={status}]:data-checked:focus-visible:border-current", Classes(inliner.Resolve("bz-checkbox")!));
+        }
+
+        static string[] Focus(string[] classes, string prefix) =>
+            [.. classes.Where(c => c.StartsWith(prefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+    }
+
     // Every sheet token and every literal in the components, so a new arbitrary color needs no new test.
     // The spelling is asserted on its own: the merges below pass on 1.5.0 either way, so they alone
     // would let through a bare color that breaks every project still on 1.4.0.

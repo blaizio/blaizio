@@ -122,6 +122,47 @@ public class ContrastAuditTests
     }
 
     [Fact]
+    public void A_focus_line_that_fades_into_the_dark_primary_fill_fails()
+    {
+        // The raw dark pair stays advisory as TEXT, but the same two colors also draw the focus line
+        // on a checked checkbox, and that line has no deeper fill to fall back on.
+        var report = ContrastAudit.Run(PassingTokens.Replace(
+            "--primary: oklch(0.65 0.18 304);", "--primary: oklch(0.8 0.1 304);"));
+
+        var line = report.Findings.Single(f => f is { Mode: "dark", Label: "inner line on primary (focus)" });
+        Assert.Equal(3.0, line.Required);
+        Assert.False(line.Pass);
+        Assert.False(line.Advisory);
+        Assert.False(report.AllPass);
+    }
+
+    public static TheoryData<string> Themes() =>
+        [.. Directory.EnumerateFiles(StylesFolder(), "preset-*.css").Select(f => Path.GetFileNameWithoutExtension(f))];
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void The_focus_indicator_is_visible_in_every_theme(string theme)
+    {
+        // A theme file opens with a comment and scopes its blocks to .preset-x; the audit reads the shape
+        // a project's tokens file has.
+        var css = File.ReadAllText(Path.Combine(StylesFolder(), $"{theme}.css"));
+        css = css[css.IndexOf($".{theme} {{", StringComparison.Ordinal)..];
+        var report = ContrastAudit.Run(css.Replace($".{theme}.dark", ".dark").Replace($".{theme}", ":root"));
+
+        var focus = report.Findings.Where(f => f.Label.EndsWith("(focus)", StringComparison.Ordinal)).ToList();
+        Assert.Equal(4, focus.Count); // ring and inner line, light and dark
+        Assert.All(focus, f => Assert.True(f.Pass, $"{f.Mode} {f.Label}: {f.Ratio:0.00}"));
+    }
+
+    private static string StylesFolder()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Blaizio.slnx")))
+            dir = dir.Parent;
+        return Path.Combine(dir?.FullName ?? throw new InvalidOperationException("repo root not found"), "src", "Blaizio.Ui", "Styles");
+    }
+
+    [Fact]
     public void Dark_inherits_root_values_for_tokens_it_does_not_override()
     {
         // No .dark --ring: the audit must fall back to the :root value (CSS inheritance) - here
