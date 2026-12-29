@@ -9,6 +9,13 @@ lockstep under one version.
 ## Unreleased
 
 ### Changed
+- **Docs**: the CLI page now documents upgrading from 0.1.x across the 0.2.0 icon split under
+  `blaizio update`, including adding `Blaizio.Icons.Tabler` by hand to a NuGet-only project with no
+  `blaizio.json` and renaming `Icons.Outline.*` / `Icons.Filled.*` references in your own files.
+  The Icons page migration note covers the same two points
+  ([#16](https://github.com/blaizio/blaizio/issues/16)).
+
+### Changed
 - **Dependencies**: `@floating-ui/dom` 1.8.1 (was 1.8.0) in Blaizio.Base, which places every popup,
   menu and tooltip. It corrects positions inside scaled containers and under the CSS `zoom`
   property, and avoids "ResizeObserver loop completed with undelivered notifications" errors.
