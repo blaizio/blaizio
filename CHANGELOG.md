@@ -14,6 +14,8 @@ lockstep under one version.
   property, and avoids "ResizeObserver loop completed with undelivered notifications" errors.
 - **Dependencies**: `Spectre.Console` 0.57.3-alpha.0.75 (was alpha.0.58) and
   `ModelContextProtocol.Core` 2.5.0 (was 2.4.1) in the CLI.
+- **`blaizio contrast`** also measures the focus line on a primary fill (`--primary-foreground` on
+  `--primary`, 3:1, light and dark). A custom theme that misses it now fails the audit.
 
 ### Fixed
 - **Focus ring**: keyboard focus is clearly visible on every primary-filled control: buttons, checked

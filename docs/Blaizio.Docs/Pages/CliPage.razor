@@ -218,7 +218,7 @@
 
     <section class="space-y-4">
         <h2 data-toc class="scroll-mt-20">blaizio contrast</h2>
-        <p>Run <code>contrast</code> after you change a theme. It parses the <code>:root</code>/<code>.dark</code> values in the tokens file and measures the color pairs the components actually paint against <b>WCAG AA</b>, in both modes: every foreground-on-surface pair, the tokens used as text on the page background, the focus ring (3:1 for non-text) and the button's derived dark fill. Failures list the pair and its ratio and exit with code <code>1</code>, so it works as a CI check just like <code>add --diff</code>.</p>
+        <p>Run <code>contrast</code> after you change a theme. It parses the <code>:root</code>/<code>.dark</code> values in the tokens file and measures the color pairs the components actually paint against <b>WCAG AA</b>, in both modes: every foreground-on-surface pair, the tokens used as text on the page background, the focus ring on the page and the focus line on a primary fill (3:1 for non-text) and the button's derived dark fill. Failures list the pair and its ratio and exit with code <code>1</code>, so it works as a CI check just like <code>add --diff</code>.</p>
         <p>The primary color plays two roles, link text on the page and a fill under the button label, so a single value cannot always clear AA for both. Those pairs report as warnings, never failures, and the default button derives an AA-safe dark fill regardless.</p>
         <CodeBlock Snippet="Cli/Contrast" />
         <BzTable ContainerClass="rounded-lg border" Class="text-sm">
