@@ -13,28 +13,34 @@ namespace Blaizio.Cli.Core.Styling;
 internal static partial class CssBlocks
 {
     /// <summary>
-    /// Locate the top-level block opened by <paramref name="selector"/> (matched against the full
-    /// prelude before <c>{</c>, at brace depth zero). Returns the inner content span — the indices
-    /// just after the opening brace and just before its matching close — or null when absent.
+    /// Locate the first top-level block opened by <paramref name="selector"/> (matched against the
+    /// full prelude before <c>{</c>, comments aside, at brace depth zero). Returns the inner content
+    /// span — the indices just after the opening brace and just before its matching close — or null
+    /// when absent.
     /// </summary>
-    public static (int Start, int End)? FindBlock(string css, string selector)
+    public static (int Start, int End)? FindBlock(string css, string selector) =>
+        FindBlocks(css, selector) is [var first, ..] ? first : null;
+
+    /// <summary>
+    /// Every top-level block opened by <paramref name="selector"/>, in source order. A file can hold
+    /// the same block twice, and then the last declaration of a name is the one the browser uses.
+    /// </summary>
+    private static List<(int Start, int End)> FindBlocks(string css, string selector)
     {
+        var blocks = new List<(int, int)>();
+        var code = BlankComments(css);
         var depth = 0;
         var preludeStart = 0;
-        for (var i = 0; i < css.Length; i++)
+        for (var i = 0; i < code.Length; i++)
         {
-            var ch = css[i];
+            var ch = code[i];
             if (ch == '{')
             {
-                if (depth == 0)
+                if (depth == 0 && code.AsSpan(preludeStart, i - preludeStart).Trim().SequenceEqual(selector))
                 {
-                    var prelude = css[preludeStart..i].Trim();
-                    if (string.Equals(prelude, selector, StringComparison.Ordinal))
-                    {
-                        var end = MatchingClose(css, i);
-                        if (end >= 0)
-                            return (i + 1, end);
-                    }
+                    var end = MatchingClose(code, i);
+                    if (end >= 0)
+                        blocks.Add((i + 1, end));
                 }
                 depth++;
             }
@@ -52,7 +58,47 @@ internal static partial class CssBlocks
                 preludeStart = i + 1;
             }
         }
+        return blocks;
+    }
+
+    /// <summary>
+    /// The css with every comment blanked out, line breaks kept: offsets and line numbers match the
+    /// original, and nothing written in a comment reads as code.
+    /// </summary>
+    private static string BlankComments(string css) => CommentRegex().Replace(css, m =>
+        string.Create(m.Length, m.Value, static (span, comment) =>
+        {
+            for (var i = 0; i < span.Length; i++)
+                span[i] = comment[i] is '\n' or '\r' ? comment[i] : ' ';
+        }));
+
+    /// <summary>
+    /// Replace the last line inside the <paramref name="selector"/> blocks that starts with
+    /// <paramref name="start"/> (and ends with <paramref name="end"/>), its indentation kept. Null
+    /// when no block has such a line. Commented-out lines don't count.
+    /// </summary>
+    private static string? ReplaceLine(string css, string selector, string start, string end, string replacement)
+    {
+        foreach (var span in Enumerable.Reverse(FindBlocks(css, selector)))
+        {
+            var lines = css[span.Start..span.End].Split('\n');
+            var code = BlankComments(css)[span.Start..span.End].Split('\n');
+            var i = Array.FindLastIndex(code, l => IsLine(l, start, end));
+            if (i < 0)
+                continue;
+            // A comment in front of the code or behind it stays; one behind it can go on for more lines.
+            lines[i] = lines[i][..code[i].IndexOf(start, StringComparison.Ordinal)] + replacement
+                + lines[i][code[i].TrimEnd().Length..];
+            return css[..span.Start] + string.Join('\n', lines) + css[span.End..];
+        }
         return null;
+    }
+
+    /// <summary>Whether a line, indentation and trailing space aside, starts and ends as given.</summary>
+    private static bool IsLine(string line, string start, string end)
+    {
+        var trimmed = line.AsSpan().Trim();
+        return trimmed.StartsWith(start, StringComparison.Ordinal) && trimmed.EndsWith(end, StringComparison.Ordinal);
     }
 
     /// <summary>Index of the <c>}</c> matching the <c>{</c> at <paramref name="open"/>, or -1.</summary>
@@ -71,15 +117,19 @@ internal static partial class CssBlocks
 
     /// <summary>
     /// The <c>name: value;</c> declarations directly inside the top-level
-    /// <paramref name="selector"/> block (nested rules are skipped), in source order.
+    /// <paramref name="selector"/> block (nested rules are skipped), in source order. A repeated
+    /// block adds its own, so the last entry of a name is the value in effect.
     /// </summary>
     public static IReadOnlyList<(string Name, string Value)> Declarations(string css, string selector)
     {
-        if (FindBlock(css, selector) is not { } span)
-            return [];
-
         var result = new List<(string, string)>();
-        var body = StripComments(css[span.Start..span.End]);
+        foreach (var span in FindBlocks(css, selector))
+            AddDeclarations(StripComments(css[span.Start..span.End]), result);
+        return result;
+    }
+
+    private static void AddDeclarations(string body, List<(string Name, string Value)> result)
+    {
         var depth = 0;
         var buf = new StringBuilder();
         foreach (var ch in body)
@@ -106,7 +156,6 @@ internal static partial class CssBlocks
                 buf.Append(ch);
             }
         }
-        return result;
     }
 
     /// <summary>
@@ -117,21 +166,12 @@ internal static partial class CssBlocks
     /// </summary>
     public static string SetDeclaration(string css, string selector, string name, string value)
     {
+        if (ReplaceLine(css, selector, $"{name}:", "", $"{name}: {value};") is { } replaced)
+            return replaced;
         if (FindBlock(css, selector) is not { } span)
             return css;
 
         var body = css[span.Start..span.End];
-        var lines = body.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var trimmed = lines[i].TrimStart();
-            if (!trimmed.StartsWith($"{name}:", StringComparison.Ordinal))
-                continue;
-            var indent = lines[i][..^trimmed.Length];
-            lines[i] = $"{indent}{name}: {value};";
-            return css[..span.Start] + string.Join('\n', lines) + css[span.End..];
-        }
-
         // Absent: append as the block's last line, matching the block's own indentation.
         var insert = $"{Indent(body)}{name}: {value};\n";
         var tail = body.TrimEnd(' ', '\t');
@@ -146,21 +186,12 @@ internal static partial class CssBlocks
     /// </summary>
     public static string SetNestedRule(string css, string selector, string prelude, string rule)
     {
+        if (ReplaceLine(css, selector, $"{prelude} {{", "}", rule) is { } replaced)
+            return replaced;
         if (FindBlock(css, selector) is not { } span)
             return css;
 
         var body = css[span.Start..span.End];
-        var lines = body.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var trimmed = lines[i].TrimStart();
-            if (!trimmed.StartsWith($"{prelude} {{", StringComparison.Ordinal) || !trimmed.EndsWith("}", StringComparison.Ordinal))
-                continue;
-            var indent = lines[i][..^trimmed.Length];
-            lines[i] = $"{indent}{rule}";
-            return css[..span.Start] + string.Join('\n', lines) + css[span.End..];
-        }
-
         var insert = $"{Indent(body)}{rule}\n";
         var tail = body.TrimEnd(' ', '\t');
         return css[..span.Start] + tail + (tail.EndsWith('\n') ? "" : "\n") + insert + css[span.End..];
@@ -172,17 +203,14 @@ internal static partial class CssBlocks
     /// </summary>
     public static string RemoveNestedRule(string css, string selector, string prelude)
     {
-        if (FindBlock(css, selector) is not { } span)
-            return css;
-
-        var body = css[span.Start..span.End];
-        var lines = body.Split('\n').ToList();
-        var removed = lines.RemoveAll(l =>
+        // From the back, so the spans still to visit keep their offsets.
+        foreach (var span in Enumerable.Reverse(FindBlocks(css, selector)))
         {
-            var trimmed = l.TrimStart();
-            return trimmed.StartsWith($"{prelude} {{", StringComparison.Ordinal) && trimmed.EndsWith("}", StringComparison.Ordinal);
-        });
-        return removed == 0 ? css : css[..span.Start] + string.Join('\n', lines) + css[span.End..];
+            var lines = css[span.Start..span.End].Split('\n').ToList();
+            if (lines.RemoveAll(l => IsLine(l, $"{prelude} {{", "}")) > 0)
+                css = css[..span.Start] + string.Join('\n', lines) + css[span.End..];
+        }
+        return css;
     }
 
     /// <summary>

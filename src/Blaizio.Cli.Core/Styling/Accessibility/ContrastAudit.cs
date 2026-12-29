@@ -29,6 +29,10 @@ public sealed record ContrastReport(
 {
     /// <summary>True when every non-advisory pair clears its minimum (advisories never fail a run).</summary>
     public bool AllPass => Findings.All(f => f.Pass || f.Advisory);
+
+    /// <summary>False when the file has no <c>:root</c> colors the audit can read: light mode went
+    /// unchecked, which is not the same as passing.</summary>
+    public bool LightMeasured => Findings.Any(f => f.Mode == "light");
 }
 
 /// <summary>

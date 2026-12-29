@@ -101,6 +101,10 @@ public sealed class ContrastCommand : ProjectCommand<ContrastSettings>
 
             foreach (var value in report.Unparsed)
                 settings.Warn($"[yellow]Unchecked (couldn't parse):[/] {Markup.Escape(value)}");
+            if (!report.LightMeasured)
+                settings.Warn(
+                    $"[yellow]Light mode was not checked:[/] no color pairs in a top-level [white]:root[/] block in " +
+                    $"{Markup.Escape(inputRel.Replace('\\', '/'))}.");
             if (advisories.Count > 0)
                 settings.Line(
                     "warn = primary's two roles (link text on the page vs a fill under its label) " +

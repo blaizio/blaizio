@@ -27,6 +27,10 @@ lockstep under one version.
 - **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
   keyboard focus is. It only worked while the trigger had the focus
   ([#23](https://github.com/blaizio/blaizio/issues/23)).
+- **CLI themes**: a comment above `:root` or `.dark` in the tokens file no longer hides the block.
+  `blaizio contrast` skipped its colors and could pass a theme it never measured, `blaizio apply` left
+  the colors as they were, and a registry theme added a second block. `blaizio contrast` also warns
+  when it finds no light colors to check.
 - **CLI build**: registry files always get LF line endings, so a registry built on Windows matches
   one built on Linux.
 
