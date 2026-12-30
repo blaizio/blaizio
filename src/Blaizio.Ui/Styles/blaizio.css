@@ -170,12 +170,8 @@
 /* MARK: Marquee
    Contract-owned: ts/marquee.ts measures elements marked data-bz-marquee and stamps
    data-truncated on the ones whose text overflows. The element rests as a normal ellipsis
-   truncation; this rule only swaps the ellipsis for a hard clip while hovered. The slide itself
-   (inline logical text-indent, so RTL reveals toward its own overflow side) is driven by the
-   module in a rAF loop, NOT by a CSS transition: Chromium does not repaint glyphs for
-   interpolated text-indent transition frames on an ellipsised line box, so a transition here
-   animates layout while the pixels stay frozen. Reduced motion is honored by the module (it
-   jumps straight to the revealed position). Non-truncated labels never move. */
+   truncation. The module moves the text and swaps the ellipsis for a hard clip while it does;
+   the rule here does that swap for Blaizio.Base up to 0.3.10, whose module leaves it to CSS. */
 [data-bz-marquee][data-truncated]:hover {
   text-overflow: clip;
 }

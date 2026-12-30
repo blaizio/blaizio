@@ -291,11 +291,16 @@
 
     /// <summary>
     /// Marquee for truncated labels: labels whose text overflows into an ellipsis slide their
-    /// hidden tail into view on hover (ts/marquee.ts measures and drives the slide; blaizio.css
-    /// swaps the ellipsis for a clip while hovered). Labels that fit never move. Defaults to
-    /// <see langword="false"/>.
+    /// hidden tail into view while their row is hovered (ts/marquee.ts measures and scrolls them).
+    /// Labels that fit never move. Defaults to <see langword="false"/>.
     /// </summary>
     [Parameter] public bool MarqueeLabels { get; set; }
+
+    /// <summary>
+    /// How fast <see cref="MarqueeLabels"/> slides a label, in pixels per second. Defaults to 80;
+    /// 0 or less shows the end of the label at once.
+    /// </summary>
+    [Parameter] public double MarqueeSpeed { get; set; } = 80;
 
     /// <summary>Classes for the F2 rename input.</summary>
     [Parameter] public string? RenameInputClass { get; set; }

@@ -8,6 +8,10 @@ lockstep under one version.
 
 ## Unreleased
 
+### Added
+- **Tree**: `MarqueeSpeed` sets how fast `Marquee` slides a cut-off label, in pixels per second. The
+  default is 80, slower than before; 0 or less shows the end of the label at once.
+
 ### Changed
 - **Dependencies**: `@floating-ui/dom` 1.8.1 (was 1.8.0) in Blaizio.Base, which places every popup,
   menu and tooltip. It corrects positions inside scaled containers and under the CSS `zoom`
@@ -27,6 +31,10 @@ lockstep under one version.
 - **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
   keyboard focus is. It only worked while the trigger had the focus
   ([#23](https://github.com/blaizio/blaizio/issues/23)).
+- **Tree** (Blaizio.Base): `Marquee` slides a cut-off label smoothly to its end. In Chrome and Edge the
+  text stood still and then jumped, and could stay blank after the pointer left. Hovering anywhere on
+  the row now starts it, not only the text, and the label is back to normal as soon as the pointer
+  leaves.
 - **CLI themes**: a comment above `:root` or `.dark` in the tokens file no longer hides the block.
   `blaizio contrast` skipped its colors and could pass a theme it never measured, `blaizio apply` left
   the colors as they were, and a registry theme added a second block. `blaizio contrast` also warns

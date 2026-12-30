@@ -24,10 +24,11 @@ internal sealed class TreeJsSession<TItem>(BaseTree<TItem> tree, IJSRuntime js)
     private bool _draggable;
     private bool _virtualized;
     private bool _marquee;
+    private double _marqueeSpeed;
 
     /// <summary>
     /// Called from the tree's OnAfterRenderAsync on every render: first call wires everything up,
-    /// later calls diff the flags (Disabled/Draggable/Virtualize/MarqueeLabels) and sync JS.
+    /// later calls diff the flags (Disabled/Draggable/Virtualize/Marquee*) and sync JS.
     /// Swallows <see cref="JSDisconnectedException"/> - a gone circuit has nothing to keep in step.
     /// </summary>
     public async Task SyncAsync(ElementReference element)
@@ -85,10 +86,9 @@ internal sealed class TreeJsSession<TItem>(BaseTree<TItem> tree, IJSRuntime js)
                 _draggable = tree.Draggable;
                 await _instance.InvokeVoidAsync("update", new TreeUpdateOptions { Disabled = tree.Disabled, DragEnabled = tree.Draggable });
             }
-            else if (tree.MarqueeLabels != _marquee)
-            {
+
+            if (tree.MarqueeLabels != _marquee || tree.MarqueeSpeed != _marqueeSpeed)
                 await SyncMarqueeAsync(element);
-            }
         }
         catch (JSDisconnectedException)
         {
@@ -96,18 +96,21 @@ internal sealed class TreeJsSession<TItem>(BaseTree<TItem> tree, IJSRuntime js)
         }
     }
 
-    // Attach or detach the marquee overflow watcher (ts/marquee.ts) to match MarqueeLabels.
+    // Attach or detach the marquee overflow watcher (ts/marquee.ts) to match MarqueeLabels, or hand
+    // it a changed MarqueeSpeed.
     private async Task SyncMarqueeAsync(ElementReference element)
     {
         _marquee = tree.MarqueeLabels;
-        if (tree.MarqueeLabels && !_marqueeInstance.IsCreated)
-        {
-            await _marqueeInstance.CreateAsync(js, "./_content/blaizio.base/dist/marquee.js", "createMarquee", element);
-        }
-        else if (!tree.MarqueeLabels)
+        _marqueeSpeed = tree.MarqueeSpeed;
+        if (!_marquee)
         {
             await _marqueeInstance.ReleaseAsync();
+            return;
         }
+
+        // False when a watcher is there already, also one an earlier render was still creating.
+        if (!await _marqueeInstance.CreateAsync(js, "./_content/blaizio.base/dist/marquee.js", "createMarquee", element, _marqueeSpeed, "[data-tree-row]"))
+            await _marqueeInstance.InvokeVoidAsync("update", _marqueeSpeed);
     }
 
     public async ValueTask DisposeAsync()
