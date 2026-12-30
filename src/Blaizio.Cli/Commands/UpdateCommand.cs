@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Blaizio.Cli.Core.Projects;
 using Blaizio.Cli.Core;
 using Blaizio.Cli.Core.Configuration;
@@ -52,7 +53,7 @@ public sealed class UpdateSettings : ConfirmRegistrySettings
 /// run cannot leave it on an older Blaizio.Base than its siblings. The tool itself is NOT updated
 /// here - that is <c>dotnet tool update -g Blaizio.Cli</c>, which the summary line points at.
 /// </summary>
-public sealed class UpdateCommand : ProjectCommand<UpdateSettings>
+public sealed partial class UpdateCommand : ProjectCommand<UpdateSettings>
 {
     /// <summary>A project that only references the Blaizio NuGet packages (no <c>blaizio.json</c>)
     /// has no components to re-pull, but skipping its package bump is how a solution ends up on
@@ -166,6 +167,12 @@ public sealed class UpdateCommand : ProjectCommand<UpdateSettings>
         // Program.cs is the app's: update only says when the registration is missing. Without it
         // every component that injects a service fails at render, and nothing else reports why.
         var servicesRegistered = new ServicesSetup().IsRegistered(settings.ResolvedCwd);
+        var outdatedIconReferenceFiles = settings.DryRun
+            ? 0
+            : CountOutdatedIconReferenceFiles(settings.ResolvedCwd, config.Output);
+
+        if (OutdatedIconReferenceWarning(outdatedIconReferenceFiles) is { } outdatedIconWarning)
+            settings.Warn(outdatedIconWarning);
 
         if (settings.Json)
         {
@@ -216,6 +223,86 @@ public sealed class UpdateCommand : ProjectCommand<UpdateSettings>
         AnsiConsole.MarkupLine("[yellow]Tool itself:[/] [white]dotnet tool update -g Blaizio.Cli[/]");
         return 0;
     }
+
+    /// <summary>Counts project source files that still use the pre-split icon namespace.</summary>
+    internal static int CountOutdatedIconReferenceFiles(string projectDirectory, string outputDirectory)
+    {
+        var projectPath = Path.GetFullPath(projectDirectory);
+        var outputPath = Path.GetFullPath(Path.Combine(projectPath, outputDirectory));
+        var count = 0;
+        var directories = new Stack<DirectoryInfo>();
+        directories.Push(new DirectoryInfo(projectPath));
+
+        while (directories.TryPop(out var directory))
+        {
+            if (IsUnderDirectory(outputPath, directory.FullName))
+                continue;
+
+            try
+            {
+                foreach (var entry in directory.EnumerateFileSystemInfos("*", s_sourceScanEnumerationOptions))
+                {
+                    if (entry is DirectoryInfo child)
+                    {
+                        if (!ProjectDiscovery.IsPrunedDirectory(child.Name))
+                            directories.Push(child);
+                        continue;
+                    }
+
+                    if (!IsSourceFile(entry.Name))
+                        continue;
+
+                    try
+                    {
+                        if (File.ReadLines(entry.FullName).Any(line => OutdatedIconReference().IsMatch(line)))
+                            count++;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // A locked or disappearing file should not hide matches in its siblings.
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A directory can disappear or become inaccessible during enumeration.
+            }
+        }
+
+        return count;
+    }
+
+    private static readonly EnumerationOptions s_sourceScanEnumerationOptions = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        RecurseSubdirectories = false,
+        ReturnSpecialDirectories = false,
+    };
+
+    /// <summary>Builds the warning shown after an update finds pre-split icon references.</summary>
+    internal static string? OutdatedIconReferenceWarning(int fileCount) => fileCount > 0
+        ? $"[yellow]Icons:[/] {fileCount} file(s) still use [white]Icons.Outline.*[/] / [white]Icons.Filled.*[/], "
+          + $"which moved to [white]Tabler.Outline.*[/] / [white]Tabler.Filled.*[/] in "
+          + $"[white]Blaizio.Icons.Tabler {PackageVersions.Blaizio}[/]. Rename those references, then build."
+        : null;
+
+    private static bool IsSourceFile(string path) =>
+        string.Equals(Path.GetExtension(path), ".razor", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsUnderDirectory(string directory, string file)
+    {
+        var relative = Path.GetRelativePath(directory, file);
+        return relative == "."
+            || (!Path.IsPathRooted(relative)
+                && relative != ".."
+                && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal));
+    }
+
+    [GeneratedRegex(@"\bIcons\.(?:Outline|Filled)\.", RegexOptions.CultureInvariant)]
+    private static partial Regex OutdatedIconReference();
 
     /// <summary>
     /// Pins <paramref name="set"/> - the base NuGet packages plus the referenced icon sets - to this

@@ -33,6 +33,8 @@ lockstep under one version.
   when it finds no light colors to check.
 - **CLI build**: registry files always get LF line endings, so a registry built on Windows matches
   one built on Linux.
+- **CLI update**: warns when project source files still use the pre-split `Icons.Outline.*` or
+  `Icons.Filled.*` names and explains the `Tabler.*` migration.
 
 ## 0.3.10 - 2026-12-27
 

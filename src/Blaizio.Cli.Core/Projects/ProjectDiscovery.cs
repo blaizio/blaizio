@@ -18,6 +18,9 @@ public static class ProjectDiscovery
         "bin", "obj", "node_modules", ".git", ".vs", ".idea", ".blaizio", "artifacts", "TestResults", "packages",
     };
 
+    /// <summary>True when project discovery should not descend into a directory.</summary>
+    public static bool IsPrunedDirectory(string name) => s_pruned.Contains(name) || name.StartsWith('.');
+
     /// <summary>True when <paramref name="dir"/> is itself a project: it carries <c>blaizio.json</c>.</summary>
     public static bool IsProject(string dir) => File.Exists(Path.Combine(dir, ConfigFileName));
 
@@ -92,7 +95,7 @@ public static class ProjectDiscovery
         foreach (var child in children)
         {
             var name = Path.GetFileName(child);
-            if (s_pruned.Contains(name) || name.StartsWith('.'))
+            if (IsPrunedDirectory(name))
                 continue;
             if (IsProject(child) || (includePackageConsumers && IsPackageConsumer(child)))
             {
