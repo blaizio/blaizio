@@ -30,12 +30,13 @@ public class TooltipHoverTests : BunitContext
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, ChildContent);
     }
 
-    private static void AddTooltip(RenderTreeBuilder builder, string name, int? delay = null, bool disabled = false)
+    private static void AddTooltip(RenderTreeBuilder builder, string name, int? delay = null, bool disabled = false, bool onlyWhenTruncated = false)
     {
         builder.OpenComponent<BaseTooltip>(0);
         builder.AddComponentParameter(1, nameof(BaseTooltip.DelayDuration), delay);
         builder.AddComponentParameter(2, nameof(BaseTooltip.Disabled), disabled);
-        builder.AddComponentParameter(3, nameof(BaseTooltip.ChildContent), (RenderFragment)(tooltip =>
+        builder.AddComponentParameter(3, nameof(BaseTooltip.OnlyWhenTruncated), onlyWhenTruncated);
+        builder.AddComponentParameter(4, nameof(BaseTooltip.ChildContent), (RenderFragment)(tooltip =>
         {
             tooltip.OpenComponent<BaseTooltipTrigger>(0);
             tooltip.AddComponentParameter(1, "data-test-trigger", name);
@@ -52,8 +53,8 @@ public class TooltipHoverTests : BunitContext
         builder.CloseComponent();
     }
 
-    private IRenderedComponent<Page> RenderTooltip(int? delay = 0, bool disabled = false) =>
-        Render<Page>(p => p.AddChildContent(builder => AddTooltip(builder, "save", delay, disabled)));
+    private IRenderedComponent<Page> RenderTooltip(int? delay = 0, bool disabled = false, bool onlyWhenTruncated = false) =>
+        Render<Page>(p => p.AddChildContent(builder => AddTooltip(builder, "save", delay, disabled, onlyWhenTruncated)));
 
     // Two tooltips under one provider; the group's delay never ends within a test.
     private IRenderedComponent<Page> RenderGroup(
@@ -113,6 +114,45 @@ public class TooltipHoverTests : BunitContext
         var entering = Enter(cut);
         Assert.False(entering.IsCompleted); // still waiting out the delay
         await Leave(cut);
+        await entering.WaitAsync(Soon);
+
+        Assert.Null(TipState(cut));
+    }
+
+    [Theory]
+    [InlineData(true, "open")]
+    [InlineData(false, null)]
+    public async Task A_tooltip_for_cut_off_text_asks_the_page_before_it_opens(bool truncated, string? state)
+    {
+        var module = JSInterop.SetupModule("./_content/blaizio.base/dist/tooltip.js");
+        module.Mode = JSRuntimeMode.Loose;
+        module.Setup<bool>("hasVisibleFocus", _ => true).SetResult(true);
+        module.Setup<bool>("isTruncated", _ => true).SetResult(truncated);
+        var cut = RenderTooltip(onlyWhenTruncated: true);
+
+        await Enter(cut);
+        Assert.Equal(state, TipState(cut));
+
+        await Leave(cut);
+        await Trigger(cut).TriggerEventAsync("onfocusin", new FocusEventArgs());
+        Assert.Equal(state, TipState(cut));
+
+        var anchor = Trigger(cut).GetAttribute("data-bz-tooltip-anchor");
+        Assert.All(module.Invocations["isTruncated"], call => Assert.Equal(anchor, call.Arguments[0]));
+    }
+
+    [Fact]
+    public async Task An_answer_about_cut_off_text_that_comes_after_the_pointer_left_opens_nothing()
+    {
+        var module = JSInterop.SetupModule("./_content/blaizio.base/dist/tooltip.js");
+        module.Mode = JSRuntimeMode.Loose;
+        var question = module.Setup<bool>("isTruncated", _ => true);
+        var cut = RenderTooltip(onlyWhenTruncated: true);
+
+        var entering = Enter(cut);
+        await cut.WaitForStateAsync(() => module.Invocations["isTruncated"].Count == 1);
+        await Leave(cut);
+        question.SetResult(true);
         await entering.WaitAsync(Soon);
 
         Assert.Null(TipState(cut));

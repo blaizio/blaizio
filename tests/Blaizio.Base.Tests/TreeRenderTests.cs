@@ -807,4 +807,71 @@ public class TreeRenderTests : BunitContext
 
         Assert.Equal(0, raised);
     }
+
+    [Fact]
+    public void Marquee_speed_reaches_the_script_at_creation_and_on_every_change()
+    {
+        JSInterop.SetupModule("./_content/blaizio.base/dist/tree.js").Mode = JSRuntimeMode.Loose;
+        var module = JSInterop.SetupModule("./_content/blaizio.base/dist/marquee.js");
+        module.Mode = JSRuntimeMode.Loose;
+        var instance = module.SetupModule(invocation => invocation.Identifier == "createMarquee");
+        instance.Mode = JSRuntimeMode.Loose;
+
+        var cut = RenderTreeComponent(Sample());
+        Assert.Empty(module.Invocations);
+
+        // createMarquee(root, speed, row)
+        cut.Render(ps => ps.Add(t => t.MarqueeLabels, true));
+        Assert.Equal(80d, Assert.Single(module.Invocations, i => i.Identifier == "createMarquee").Arguments[1]);
+        Assert.DoesNotContain(instance.Invocations, i => i.Identifier == "update");
+
+        cut.Render(ps => ps.Add(t => t.MarqueeSpeed, 40));
+        Assert.Equal(40d, Assert.Single(instance.Invocations, i => i.Identifier == "update").Arguments[0]);
+
+        // In the same render as another change that the tree's script hears about.
+        cut.Render(ps => ps.Add(t => t.MarqueeSpeed, 120).Add(t => t.Disabled, true));
+        Assert.Equal(120d, instance.Invocations.Last(i => i.Identifier == "update").Arguments[0]);
+
+        cut.Render(ps => ps.Add(t => t.MarqueeLabels, false));
+        Assert.Single(instance.Invocations, i => i.Identifier == "dispose");
+    }
+
+    [Fact]
+    public async Task One_tooltip_shows_the_reported_label_and_moves_on_with_a_surface_of_its_own()
+    {
+        var tooltip = JSInterop.SetupModule("./_content/blaizio.base/dist/tooltip.js");
+        tooltip.Mode = JSRuntimeMode.Loose;
+        RenderFragment<string> content = text => builder =>
+        {
+            builder.OpenComponent<BaseTooltipContent>(0);
+            builder.AddComponentParameter(1, nameof(BaseTooltipContent.Inline), true);
+            builder.AddComponentParameter(2, nameof(BaseTooltipContent.ChildContent), (RenderFragment)(c => c.AddContent(0, text)));
+            builder.CloseComponent();
+        };
+        var cut = RenderTreeComponent(Sample(), configure: ps => ps.Add(t => t.LabelTooltipContent, content));
+        // One for the tree, outside the role=tree element, which may own tree items only.
+        var labels = cut.FindComponent<TreeLabelTooltip>().Instance;
+        Assert.Single(cut.FindComponents<BaseTooltip>());
+        Assert.Single(tooltip.Invocations, i => i.Identifier == "createLabelTooltip");
+        Assert.Empty(cut.FindAll("[role=tooltip]"));
+
+        await cut.InvokeAsync(() => labels.OnLabelChanged("readme", true));
+        Assert.Equal("readme", cut.Find("[role=tooltip][data-state=open]").TextContent);
+        Assert.Empty(cut.FindAll("[role=tree] [role=tooltip]"));
+        var first = cut.FindComponent<BaseTooltipContent>().Instance;
+
+        await cut.InvokeAsync(() => labels.OnLabelChanged("docs", true));
+        Assert.Equal("docs", Assert.Single(cut.FindAll("[role=tooltip]")).TextContent);
+        Assert.NotSame(first, cut.FindComponent<BaseTooltipContent>().Instance);
+
+        await cut.InvokeAsync(() => labels.OnLabelChanged(null, false));
+        Assert.Empty(cut.FindAll("[role=tooltip][data-state=open]"));
+
+        // The pointer waits out the delay, and moving on ends the wait.
+        var waiting = cut.InvokeAsync(() => labels.OnLabelChanged("src", false));
+        Assert.Empty(cut.FindAll("[role=tooltip][data-state=open]"));
+        await cut.InvokeAsync(() => labels.OnLabelChanged(null, false));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Empty(cut.FindAll("[role=tooltip][data-state=open]"));
+    }
 }

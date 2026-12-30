@@ -52,6 +52,10 @@
     @* Outside the role=tree element: a tree may only own treeitem/group children, and the
        role=status live region tripped aria-required-children when it sat inside. *@
     <BaseVisuallyHidden Attributes="LiveRegionAttributes">@_liveMessage</BaseVisuallyHidden>
+    @if (LabelTooltipContent is not null)
+    {
+        @LabelTooltip(LabelTooltipContent)
+    }
 </CascadingValue>
 
 @code {
@@ -291,11 +295,24 @@
 
     /// <summary>
     /// Marquee for truncated labels: labels whose text overflows into an ellipsis slide their
-    /// hidden tail into view on hover (ts/marquee.ts measures and drives the slide; blaizio.css
-    /// swaps the ellipsis for a clip while hovered). Labels that fit never move. Defaults to
-    /// <see langword="false"/>.
+    /// hidden tail into view while their row is hovered (ts/marquee.ts measures and scrolls them).
+    /// Labels that fit never move. Defaults to <see langword="false"/>.
     /// </summary>
     [Parameter] public bool MarqueeLabels { get; set; }
+
+    /// <summary>
+    /// How fast <see cref="MarqueeLabels"/> slides a label, in pixels per second. Defaults to 80;
+    /// 0 or less shows the end of the label at once.
+    /// </summary>
+    [Parameter] public double MarqueeSpeed { get; set; } = 80;
+
+    /// <summary>
+    /// A tooltip surface (a <see cref="BaseTooltipContent"/>) for labels cut off by an ellipsis, given
+    /// the node's text. It opens on the row under the pointer and, at once, on the row with keyboard
+    /// focus; labels that fit never open it. With <see cref="MarqueeLabels"/> the pointer gets the
+    /// slide and only the keyboard the tooltip. <see langword="null"/> (the default) for none.
+    /// </summary>
+    [Parameter] public RenderFragment<string>? LabelTooltipContent { get; set; }
 
     /// <summary>Classes for the F2 rename input.</summary>
     [Parameter] public string? RenameInputClass { get; set; }
@@ -1064,6 +1081,16 @@
         if (index < 0) return;
         await MoveFocusAsync(index, extend: false);
     }
+
+    // In code: markup does not find a component that is internal.
+    private RenderFragment LabelTooltip(RenderFragment<string> content) => builder =>
+    {
+        builder.OpenComponent<TreeLabelTooltip>(0);
+        builder.AddComponentParameter(1, nameof(TreeLabelTooltip.Tree), () => _element);
+        builder.AddComponentParameter(2, nameof(TreeLabelTooltip.Text), (Func<string, string>)NodeText);
+        builder.AddComponentParameter(3, nameof(TreeLabelTooltip.Content), content);
+        builder.CloseComponent();
+    };
 
     // ---- JS interop (pointer drag) --------------------------------------------------------------------------
 

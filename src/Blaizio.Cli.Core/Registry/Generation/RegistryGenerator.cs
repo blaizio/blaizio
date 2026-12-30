@@ -84,7 +84,11 @@ public sealed class GeneratorOptions
             ["calendar"] = "0.3.6",
             ["carousel"] = "0.3.6",
             ["sortable"] = "0.3.6",
-            ["tree"] = "0.3.6",
+            // MarqueeSpeed and LabelTooltipContent arrived in 0.3.11; an older Base would take them as
+            // plain HTML attributes, slide at its own speed and show no tooltip.
+            ["tree"] = "0.3.11",
+            // OnlyWhenTruncated arrived in 0.3.11; an older Base would refuse the parameter.
+            ["tooltip"] = "0.3.11",
             // data-bz-key-click (Enter and Space on a div with OnClick, served by dist/core.js)
             // arrived in 0.3.6; with an older Base the row would be a tab stop no key activates.
             ["item"] = "0.3.6",

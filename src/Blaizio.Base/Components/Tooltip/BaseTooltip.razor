@@ -34,6 +34,13 @@
     /// <summary>Disables the tooltip - it never opens.</summary>
     [Parameter] public bool Disabled { get; set; }
 
+    /// <summary>
+    /// Opens the tooltip only while the trigger, or something inside it, shows text cut off by an
+    /// ellipsis (<c>text-overflow: ellipsis</c> or <c>-webkit-line-clamp</c>). Asked at each hover and
+    /// focus, so it follows the layout. An <see cref="Open"/> you set yourself is not held back.
+    /// </summary>
+    [Parameter] public bool OnlyWhenTruncated { get; set; }
+
     /// <summary>The trigger and content.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -43,10 +50,12 @@
     private readonly ControllableState<bool> _state = new();
     private CancellationTokenSource? _delayCts;
     private bool _preloaded;
+    // Bumped by whatever ends a pending open: an answer from the page that arrives after it is late.
+    private int _attempt;
 
     private int EffectiveDelay => DelayDuration ?? Provider?.DelayDuration ?? BlaizioOptions.Resolve(Services).Tooltip.DelayDuration;
 
-    private TooltipContext Context => new(
+    internal TooltipContext Context => new(
         _state.Value,
         Disabled,
         $"{_baseId}-content",
@@ -114,12 +123,31 @@
 
     private async Task OpenNowAsync()
     {
+        if (OnlyWhenTruncated)
+        {
+            var attempt = _attempt;
+            if (!await IsTruncatedAsync() || attempt != _attempt) return;
+        }
+
         await SetOpenAsync(true);
         // Once per open. A controlled tooltip whose parent keeps it closed is asked to open on
         // every hover, and each of those added to the provider's count.
         if (_reportedOpen) return;
         Provider?.NotifyOpen();
         _reportedOpen = true;
+    }
+
+    private async Task<bool> IsTruncatedAsync()
+    {
+        try
+        {
+            var module = await JsModules.ImportAsync(Js, "./_content/blaizio.base/dist/tooltip.js");
+            return await module.InvokeAsync<bool>("isTruncated", _baseId);
+        }
+        catch (JSDisconnectedException)
+        {
+            return false;
+        }
     }
 
     // Whether the provider currently counts this tooltip as open. A flag, not the open state: a
@@ -142,6 +170,7 @@
 
     private void CancelPending()
     {
+        _attempt++;
         _delayCts?.Cancel();
         _delayCts?.Dispose();
         _delayCts = null;

@@ -89,6 +89,8 @@
           CheckboxClass="@CheckboxClasses"
           TextClass="@TextClasses"
           MarqueeLabels="@Marquee"
+          MarqueeSpeed="@MarqueeSpeed"
+          LabelTooltipContent="@(LabelTooltip ? DefaultLabelTooltip : null)"
           RenameInputClass="@RenameInputClasses"
           Class="@Tw.Merge(BaseClasses, Virtualize ? VirtualizedRootClasses : null, Class)"
           Style="@RootStyle"
@@ -184,9 +186,19 @@
 
     /// <summary>
     /// Marquee for truncated labels: a label that overflows into an ellipsis slides its hidden
-    /// tail into view while hovered, then slides back. Labels that fit never move. Off by default.
+    /// tail into view while its row is hovered. Labels that fit never move. Off by default.
     /// </summary>
     [Parameter] public bool Marquee { get; set; }
+
+    /// <summary>How fast <see cref="Marquee"/> slides a label, in pixels per second. 0 or less shows its end at once.</summary>
+    [Parameter] public double MarqueeSpeed { get; set; } = 80;
+
+    /// <summary>
+    /// Shows a label that overflows into an ellipsis in full in a tooltip, on hover and on keyboard
+    /// focus. Labels that fit get none. With <see cref="Marquee"/> the pointer gets the slide and only
+    /// the keyboard the tooltip. Off by default.
+    /// </summary>
+    [Parameter] public bool LabelTooltip { get; set; }
 
     /// <summary>Enables drag-and-drop of nodes - by pointer, and by keyboard (Ctrl+Space grabs, arrows move, Escape cancels).</summary>
     [Parameter] public bool Draggable { get; set; }
@@ -527,6 +539,10 @@
         "data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground " +
         "data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground " +
         "data-[disabled]:cursor-not-allowed";
+
+    // A file name has no spaces to break at.
+    private static readonly RenderFragment<string> DefaultLabelTooltip = text =>
+        @<BzTooltipContent Align="Align.Start" Class="max-w-sm text-wrap wrap-anywhere">@text</BzTooltipContent>;
 
     // truncate, plus the tint for search-match <mark>s (overriding the browser's yellow default).
     private const string TextClasses =
