@@ -11,6 +11,10 @@ lockstep under one version.
 ### Added
 - **Tree**: `MarqueeSpeed` sets how fast `Marquee` slides a cut-off label, in pixels per second. The
   default is 80, slower than before; 0 or less shows the end of the label at once.
+- **Tooltip**: `OnlyWhenTruncated` opens the tooltip only while the trigger, or something inside it,
+  shows text cut off by an ellipsis.
+- **Tree**: `LabelTooltip` shows a cut-off label in full in a tooltip, on hover and on keyboard focus.
+  Labels that fit get none. (`LabelTooltipContent` on `BaseTree`.)
 
 ### Changed
 - **Dependencies**: `@floating-ui/dom` 1.8.1 (was 1.8.0) in Blaizio.Base, which places every popup,

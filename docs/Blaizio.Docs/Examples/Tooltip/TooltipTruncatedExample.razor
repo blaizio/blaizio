@@ -1,0 +1,26 @@
+@* The same tooltip on every row. Only the names that end in "..." open it. *@
+<div class="w-56 rounded-lg border p-1">
+    @foreach (var name in _files)
+    {
+        <BzTooltip OnlyWhenTruncated>
+            <BzTooltipTrigger>
+                <RenderAs Context="p">
+                    <BzButton Variant="ButtonVariant.Ghost" Class="w-full justify-start" @attributes="p.Attributes">
+                        <span class="truncate">@name</span>
+                    </BzButton>
+                </RenderAs>
+            </BzTooltipTrigger>
+            <BzTooltipContent>@name<BzTooltipArrow /></BzTooltipContent>
+        </BzTooltip>
+    }
+</div>
+
+@code {
+    private readonly string[] _files =
+    [
+        "notes.txt",
+        "quarterly-revenue-by-region-and-channel.xlsx",
+        "summary.md",
+        "customer-interviews-transcripts-march.docx",
+    ];
+}
