@@ -230,64 +230,42 @@ public sealed partial class UpdateCommand : ProjectCommand<UpdateSettings>
         var projectPath = Path.GetFullPath(projectDirectory);
         var outputPath = Path.GetFullPath(Path.Combine(projectPath, outputDirectory));
         var count = 0;
-        var directories = new Stack<string>();
-        directories.Push(projectPath);
+        var directories = new Stack<DirectoryInfo>();
+        directories.Push(new DirectoryInfo(projectPath));
 
         while (directories.TryPop(out var directory))
         {
+            if (IsUnderDirectory(outputPath, directory.FullName))
+                continue;
+
             try
             {
-                foreach (var file in Directory.EnumerateFiles(directory, "*", s_sourceScanEnumerationOptions))
+                foreach (var entry in directory.EnumerateFileSystemInfos("*", s_sourceScanEnumerationOptions))
                 {
-                    if (!IsSourceFile(file) || IsExcludedSourcePath(projectPath, outputPath, file))
+                    if (entry is DirectoryInfo child)
+                    {
+                        if (!ProjectDiscovery.IsPrunedDirectory(child.Name))
+                            directories.Push(child);
+                        continue;
+                    }
+
+                    if (!IsSourceFile(entry.Name))
                         continue;
 
                     try
                     {
-                        if (File.ReadLines(file).Any(line => OutdatedIconReference().IsMatch(line)))
+                        if (File.ReadLines(entry.FullName).Any(line => OutdatedIconReference().IsMatch(line)))
                             count++;
                     }
-                    catch (IOException)
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        // A locked or disappearing source file should not make an otherwise
-                        // completed update fail. The scan is best effort and reports only files
-                        // it could inspect.
-                    }
-                    catch (UnauthorizedAccessException)
-                    {
-                        // See the IOException case above. Generated and system-owned files can
-                        // be present under a project root without being readable by the process.
+                        // A locked or disappearing file should not hide matches in its siblings.
                     }
                 }
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // An inaccessible or disappearing directory should not make an otherwise
-                // completed update fail. The scan is best effort.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // See the IOException case above. EnumerationOptions also skips inaccessible
-                // entries where the platform can identify them before opening the directory.
-            }
-
-            try
-            {
-                foreach (var child in Directory.EnumerateDirectories(directory, "*", s_sourceScanEnumerationOptions))
-                {
-                    var name = Path.GetFileName(child);
-                    if (!ProjectDiscovery.IsPrunedDirectory(name) && !IsUnderDirectory(outputPath, child))
-                        directories.Push(child);
-                }
-            }
-            catch (IOException)
-            {
-                // A directory can disappear or become unavailable between the file and child
-                // enumerations. Continue with the rest of the best-effort scan.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // See the IOException case above.
+                // A directory can disappear or become inaccessible during enumeration.
             }
         }
 
@@ -312,17 +290,6 @@ public sealed partial class UpdateCommand : ProjectCommand<UpdateSettings>
     private static bool IsSourceFile(string path) =>
         string.Equals(Path.GetExtension(path), ".razor", StringComparison.OrdinalIgnoreCase)
         || string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsExcludedSourcePath(string projectPath, string outputPath, string file)
-    {
-        if (IsUnderDirectory(outputPath, file))
-            return true;
-
-        var relative = Path.GetRelativePath(projectPath, file);
-        return relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            .Any(segment => string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase));
-    }
 
     private static bool IsUnderDirectory(string directory, string file)
     {

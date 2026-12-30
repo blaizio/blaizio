@@ -1,8 +1,8 @@
+using System.Diagnostics;
 using Blaizio.Cli.Commands;
 using Blaizio.Cli.Infrastructure;
 using Spectre.Console;
 using Xunit;
-using Xunit.Sdk;
 
 namespace Blaizio.Cli.Tests;
 
@@ -31,12 +31,16 @@ public sealed class UpdateIconReferenceTests
         Assert.Equal(0, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Path, "Components/Ui"));
     }
 
-    [Fact]
-    public void Skips_node_modules_when_scanning_for_legacy_icons()
+    [Theory]
+    [InlineData("node_modules")]
+    [InlineData("Client/Node_Modules")]
+    [InlineData("Client/artifacts")]
+    [InlineData(".cache")]
+    public void Skips_directories_pruned_by_project_discovery(string folder)
     {
         using var dir = new TempDir();
         dir.Write("Pages/Home.razor", "var icon = Icons.Outline.Home;\n");
-        dir.Write("node_modules/package/Generated.razor", "var icon = Icons.Outline.Generated;\n");
+        dir.Write($"{folder}/package/Generated.razor", "var icon = Icons.Outline.Generated;\n");
 
         Assert.Equal(1, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Path, "Components/Ui"));
     }
@@ -46,20 +50,31 @@ public sealed class UpdateIconReferenceTests
     {
         using var dir = new TempDir();
         dir.Write("Pages/Home.razor", "var icon = Icons.Outline.Home;\n");
-        var loopFolder = dir.Combine("loop");
-        Directory.CreateDirectory(loopFolder);
-        var link = Path.Combine(loopFolder, "back");
-
-        try
+        if (OperatingSystem.IsWindows())
         {
-            Directory.CreateSymbolicLink(link, dir.Path);
+            // Junctions exercise the same reparse-point filter without requiring symlink privileges.
+            using var junction = Process.Start(new ProcessStartInfo("cmd.exe", "/d /c mklink /J loop . >nul")
+            {
+                CreateNoWindow = true,
+                WorkingDirectory = dir.Path,
+            })!;
+            junction.WaitForExit();
+            Assert.Equal(0, junction.ExitCode);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        else
         {
-            SkipException.ForSkip($"Directory links are unavailable in this test environment: {ex.Message}");
+            Directory.CreateSymbolicLink(dir.Combine("loop"), dir.Path);
         }
 
         Assert.Equal(1, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Path, "Components/Ui"));
+    }
+
+    [Fact]
+    public void A_directory_that_disappeared_does_not_fail_the_scan()
+    {
+        using var dir = new TempDir();
+
+        Assert.Equal(0, UpdateCommand.CountOutdatedIconReferenceFiles(dir.Combine("gone"), "Components/Ui"));
     }
 
     [Fact]
