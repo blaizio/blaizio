@@ -1,0 +1,29 @@
+@namespace Blaizio.Ui
+@*
+    The image at the start of a BzImageCompare: the left one (the right one in a right-to-left
+    layout), or the top one when vertical. It is in the page flow, so it sets the size of the whole.
+*@
+
+<BaseImageCompareItem Side="ImageCompareSide.Before"
+                       Class="@Tw.Merge(BaseClasses, Class)"
+                       Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseImageCompareItem>
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The image, and an optional <see cref="BzImageCompareLabel"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "image-compare-before").Merge(Attributes);
+
+    // isolate: a label in here is under the second image, whatever its z-index.
+    private const string BaseClasses =
+        "relative isolate size-full overflow-hidden rounded-[inherit] [&>img]:block [&>img]:size-full [&>img]:object-cover";
+}

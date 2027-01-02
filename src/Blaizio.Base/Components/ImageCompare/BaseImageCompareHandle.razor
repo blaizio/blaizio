@@ -1,0 +1,46 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@using System.Globalization
+@*
+    The divider of a BaseImageCompare as assistive technology and the keyboard see it: a
+    role="slider" whose value is the share of the first image that shows. Presses are the root's
+    (anywhere on the images counts), so the styled layer may let the pointer through this element.
+*@
+
+<BasePrimitive Element="div" Attributes="BuildAttributes()" ChildContent="@ChildContent" />
+
+@code {
+    /// <summary>Accessible name: what is being compared. Defaults to <c>"Compare images"</c>.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Compare images";
+
+    /// <summary>What a screen reader says for a position. Defaults to the percentage, <c>"40%"</c>.</summary>
+    [Parameter] public Func<double, string>? ValueText { get; set; }
+
+    /// <summary>The line and the knob.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private ImageCompareContext? Compare { get; set; }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var value = Compare?.Value ?? 0;
+        var whole = Math.Round(value).ToString(CultureInfo.InvariantCulture);
+        var vertical = Compare?.Orientation == Orientation.Vertical;
+
+        var props = new PropBuilder()
+            .Set("role", "slider")
+            .Data("bz-image-compare-handle", "")
+            .Data("orientation", vertical ? "vertical" : "horizontal")
+            .Aria("label", AriaLabel)
+            .Aria("orientation", vertical ? "vertical" : "horizontal")
+            .Aria("valuemin", "0")
+            .Aria("valuemax", "100")
+            .Aria("valuenow", whole)
+            .Aria("valuetext", ValueText?.Invoke(value) ?? $"{whole}%");
+
+        if (Compare?.Disabled == true) props.Data("disabled", "").Aria("disabled", true);
+        else props.Set("tabindex", "0");
+
+        return props.Merge(Attributes, Class, Style);
+    }
+}

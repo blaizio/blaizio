@@ -118,6 +118,8 @@ public sealed class GeneratorOptions
             // remembers, which a switcher created late starts from) arrived in 0.3.9; the
             // switchers do not compile against an older Base.
             ["theme-switcher"] = "0.3.9",
+            // New in 0.4.0, each on a headless half and a script of its own in Blaizio.Base.
+            ["image-compare"] = "0.4.0",
         };
 
     /// <summary>

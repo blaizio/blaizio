@@ -1,0 +1,97 @@
+@namespace Blaizio.Ui
+@*
+    The divider of a BzImageCompare: a line where the images meet, and a round knob on it. The line is
+    cut to the rounded frame; the knob is outside that cut and stays on the line all the way, so at 0
+    and at 100 it is whole and half of it stands outside. Pass ChildContent to draw your own knob.
+*@
+
+<BaseImageCompareHandle AriaLabel="@AriaLabel"
+                         ValueText="@ValueText"
+                         Class="@Tw.Merge(BaseClasses, Class)"
+                         Attributes="ForwardedAttributes()">
+    <span aria-hidden="true" class="@FrameClasses">
+        <span data-slot="image-compare-line" class="@LineClasses"></span>
+        <span data-slot="image-compare-curve" class="@CurveClasses"></span>
+    </span>
+    @if (ShowKnob)
+    {
+        <span aria-hidden="true" data-slot="image-compare-knob" class="@KnobClasses">
+            @if (ChildContent is not null)
+            {
+                @ChildContent
+            }
+            else
+            {
+                @* They point where the knob goes, and that is not a matter of reading direction. *@
+                <span dir="ltr" class="flex">
+                    <BzIcon Icon="@BzGlyphs.ChevronLeft" Class="-me-1 size-5" />
+                    <BzIcon Icon="@BzGlyphs.ChevronRight" Class="-ms-1 size-5" />
+                </span>
+            }
+        </span>
+    }
+</BaseImageCompareHandle>
+
+@code {
+    /// <summary>Accessible name: what is being compared. Defaults to <c>"Compare images"</c>.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Compare images";
+
+    /// <summary>What a screen reader says for a position. Defaults to the percentage, <c>"40%"</c>.</summary>
+    [Parameter] public Func<double, string>? ValueText { get; set; }
+
+    /// <summary>Draw the knob on the line. Turn it off for a bare line. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ShowKnob { get; set; } = true;
+
+    /// <summary>
+    /// Extra classes, merged over the defaults. The knob's diameter is the custom property
+    /// <c>--bz-image-compare-knob</c>: <c>[--bz-image-compare-knob:2rem]</c> makes it smaller.
+    /// </summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Your own knob content, in place of the two chevrons.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "image-compare-handle").Merge(Attributes);
+
+    // Presses go through to the root: anywhere on the images moves the divider.
+    private const string BaseClasses =
+        "group/image-compare-handle pointer-events-none absolute inset-0 z-2 rounded-[inherit] outline-none " +
+        "[--bz-image-compare-knob:2.75rem]";
+
+    // A clipped element loses its own shadow, so the curve takes it from here.
+    // The ring and the tint are for the keyboard: a press focuses the handle too, and the script marks
+    // that with data-pointer-focus until a key is pressed.
+    private const string FrameClasses =
+        "absolute inset-0 overflow-hidden rounded-[inherit] group-data-curved/image-compare:[filter:drop-shadow(0_0_2px_rgb(0_0_0/0.45))]";
+
+    // The line of a divider that glides: the whole surface, cut to the bent line.
+    private const string CurveClasses =
+        "absolute inset-0 hidden bg-white [clip-path:var(--bz-image-compare-line)] " +
+        "group-data-curved/image-compare:block group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:bg-ring";
+
+    // White, with a shadow: visible on any picture, in light and in dark.
+    private const string LineClasses =
+        "absolute bg-white shadow-[0_0_4px_rgb(0_0_0/0.45)] group-data-curved/image-compare:hidden group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:bg-ring " +
+        "group-data-horizontal/image-compare-handle:inset-y-0 group-data-horizontal/image-compare-handle:w-0.5 " +
+        "group-data-horizontal/image-compare-handle:start-[calc(var(--bz-image-compare-position)-1px)] " +
+        "group-data-vertical/image-compare-handle:inset-x-0 group-data-vertical/image-compare-handle:h-0.5 " +
+        "group-data-vertical/image-compare-handle:top-[calc(var(--bz-image-compare-position)-1px)]";
+
+    // Centered on the line by its start and not by a translate, so right-to-left needs no twin. It takes
+    // the pointer itself: at the ends half of it is outside the images that take it otherwise.
+    private const string KnobClasses =
+        "bz-image-compare-knob pointer-events-auto absolute flex size-(--bz-image-compare-knob) items-center justify-center bg-white text-neutral-900 " +
+        "shadow-md ring-1 ring-black/10 transition-[scale] group-hover/image-compare:scale-105 group-data-dragging/image-compare:scale-90 " +
+        "group-data-disabled/image-compare:hidden motion-reduce:transition-none " +
+        "group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-[3px] group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-ring " +
+        "group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-offset-2 group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-offset-background " +
+        "group-data-horizontal/image-compare-handle:top-[calc(50%-var(--bz-image-compare-knob)/2)] " +
+        "group-data-horizontal/image-compare-handle:start-[calc(var(--bz-image-compare-position)-var(--bz-image-compare-knob)/2)] " +
+        "group-data-vertical/image-compare-handle:start-[calc(50%-var(--bz-image-compare-knob)/2)] " +
+        "group-data-vertical/image-compare-handle:top-[calc(var(--bz-image-compare-position)-var(--bz-image-compare-knob)/2)] " +
+        "group-data-vertical/image-compare-handle:rotate-90";
+}

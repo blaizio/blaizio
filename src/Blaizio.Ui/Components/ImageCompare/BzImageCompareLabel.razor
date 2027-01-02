@@ -1,0 +1,27 @@
+@namespace Blaizio.Ui
+@*
+    A caption on one image of a BzImageCompare ("Before", "After"). Put it inside the item it names:
+    it sits in the corner away from the divider and is covered as the other image takes over.
+*@
+
+<span class="@Tw.Merge(BaseClasses, Class)" @attributes="ForwardedAttributes()">@ChildContent</span>
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The caption.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "image-compare-label").Merge(Attributes);
+
+    // Black on any theme: it has to read over a picture, not over the page.
+    private const string BaseClasses =
+        "bz-image-compare-label pointer-events-none absolute top-3 z-1 max-w-[45%] truncate bg-black/70 px-2.5 py-1 " +
+        "text-xs font-medium text-white in-data-[side=before]:start-3 in-data-[side=after]:end-3 " +
+        "group-data-vertical/image-compare:in-data-[side=after]:top-auto group-data-vertical/image-compare:in-data-[side=after]:bottom-3";
+}

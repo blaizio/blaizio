@@ -9,6 +9,9 @@ lockstep under one version.
 ## Unreleased
 
 ### Added
+- **Image Compare**: two stacked images, or any markup, with a divider to drag. Horizontal or
+  vertical, by pointer, touch and keyboard, or following the mouse. The knob stays on the line and
+  whole to the very ends, and with `Glide` the line travels to a press and bends on the way.
 - **Icons**: `BzGlyphs` has `ArrowBackUp`, `ArrowForwardUp`, `Eraser`, `Download`, `Upload`,
   `Feather`, `Ballpen`, `Highlight` and `Brush`.
 

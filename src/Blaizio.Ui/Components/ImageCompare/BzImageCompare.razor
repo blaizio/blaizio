@@ -1,0 +1,81 @@
+@namespace Blaizio.Ui
+@*
+    Styled before/after comparison - two stacked images and a divider that uncovers one or the other.
+    Drag anywhere on the images, or focus the handle and use the arrow keys. The first item sets the
+    size of the whole; give the root a height or an aspect ratio to crop both images to it.
+
+        <BzImageCompare>
+            <BzImageCompareBefore><img src="before.jpg" alt="..." /></BzImageCompareBefore>
+            <BzImageCompareAfter><img src="after.jpg" alt="..." /></BzImageCompareAfter>
+            <BzImageCompareHandle />
+        </BzImageCompare>
+
+    Nothing is clipped on the root itself: the items round their own corners. At 0 and at 100 half of
+    the knob is outside the images, so leave that much room around them.
+*@
+
+<BaseImageCompare Value="@Value"
+                   DefaultValue="@DefaultValue"
+                   ValueChanged="@ValueChanged"
+                   OnValueCommit="@OnValueCommit"
+                   Orientation="@Orientation"
+                   FollowPointer="@FollowPointer"
+                   Glide="@Glide"
+                   Step="@Step"
+                   Disabled="@Disabled"
+                   Class="@Tw.Merge(BaseClasses, Class)"
+                   Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseImageCompare>
+
+@code {
+    /// <summary>How much of the first image shows, 0 to 100. Use with <c>@bind-Value</c>.</summary>
+    [Parameter] public double? Value { get; set; }
+
+    /// <summary>Where the divider starts when uncontrolled. Defaults to <c>50</c>.</summary>
+    [Parameter] public double? DefaultValue { get; set; }
+
+    /// <summary>Raised with the new position as the divider moves. Enables <c>@bind-Value</c>.</summary>
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+
+    /// <summary>Raised once a move settles: the pointer is released, a key pressed, or a followed pointer leaves.</summary>
+    [Parameter] public EventCallback<double> OnValueCommit { get; set; }
+
+    /// <summary>The axis the divider moves along. Defaults to <see cref="Blaizio.Orientation.Horizontal"/>.</summary>
+    [Parameter] public Orientation Orientation { get; set; } = Orientation.Horizontal;
+
+    /// <summary>The divider follows a mouse or pen over the images without a press. A finger still drags it.</summary>
+    [Parameter] public bool FollowPointer { get; set; }
+
+    /// <summary>
+    /// The divider travels to where it is sent instead of jumping there, and its line bends on the
+    /// way. Presses, keys and a <see cref="Value"/> the page sets all glide; a drag follows the
+    /// pointer closely. The position reported is the one asked for, at once. Someone who asked their
+    /// system for less motion sees it jump. Defaults to <see langword="false"/>.
+    /// </summary>
+    [Parameter] public bool Glide { get; set; }
+
+    /// <summary>How far one arrow key press moves the divider, in percent. Defaults to <c>1</c>.</summary>
+    [Parameter] public double Step { get; set; } = 1;
+
+    /// <summary>Locks the divider.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The two items and the handle.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the root element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "image-compare").Merge(Attributes);
+
+    // touch-pan-*: a finger moving along the page still scrolls it; across, it drags the divider.
+    private const string BaseClasses =
+        "bz-image-compare group/image-compare relative isolate block w-full select-none " +
+        "data-horizontal:cursor-ew-resize data-horizontal:touch-pan-y " +
+        "data-vertical:cursor-ns-resize data-vertical:touch-pan-x data-disabled:cursor-default";
+}
