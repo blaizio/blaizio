@@ -27,9 +27,10 @@ public sealed class GuidedComponentsTests(DocsServerFixture fx)
         root.EvaluateAsync<double[]>(
             """
             el => {
+                const handle = el.querySelector('[data-slot=image-compare-handle]');
                 const f = el.getBoundingClientRect(), knob = el.querySelector('[data-slot=image-compare-knob]'), k = knob.getBoundingClientRect();
                 const x = k.left + k.width / 2, y = k.top + k.height / 2;
-                const share = parseFloat(getComputedStyle(el).getPropertyValue('--bz-image-compare-position')) / 100;
+                const share = parseFloat(getComputedStyle(handle).getPropertyValue('--bz-image-compare-position')) / 100;
                 const off = el.dataset.orientation === 'vertical'
                     ? y - (f.top + f.height * share)
                     : getComputedStyle(el).direction === 'rtl' ? x - (f.right - f.width * share) : x - (f.left + f.width * share);
@@ -120,6 +121,43 @@ public sealed class GuidedComponentsTests(DocsServerFixture fx)
     }
 
     [E2EFact]
+    public async Task Landing_compare_moves_by_its_line_only_and_leaves_the_dashboard_usable()
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await DocsServerFixture.OpenAsync(context, "");
+        var root = await ShowAsync(page.Locator("[data-slot=image-compare]").First);
+        var handle = root.GetByRole(AriaRole.Slider);
+        var line = root.Locator("[data-slot=image-compare-line]");
+        async Task<double> Share()
+        {
+            var (at, all) = ((await line.BoundingBoxAsync())!, (await root.BoundingBoxAsync())!);
+            return (at.X + at.Width / 2 - all.X) / all.Width * 100;
+        }
+
+        // The stylesheet places the line; the slider has to say the same place.
+        await Assertions.Expect(handle).ToHaveAttributeAsync("aria-valuenow", Math.Round(await Share()).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var start = await Share();
+
+        // A press on the dashboard is the dashboard's.
+        var box = (await root.BoundingBoxAsync())!;
+        await page.Mouse.ClickAsync(box.X + box.Width * 0.8f, box.Y + box.Height - 60);
+        await Assertions.Expect(handle).Not.ToBeFocusedAsync();
+        Assert.Equal(start, await Share(), 1);
+
+        // A press near the line is the line's.
+        var y = box.Y + box.Height * 0.3f;
+        await page.Mouse.MoveAsync(box.X + (float)(box.Width * start / 100) + 12, y);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(box.X + box.Width * 0.6f, y, new() { Steps = 6 });
+        await page.Mouse.UpAsync();
+        await Assertions.Expect(handle).ToHaveAttributeAsync("aria-valuenow", "60");
+        await page.WaitForFunctionAsync("() => { const r = document.querySelector('[data-slot=image-compare]'), l = r.querySelector('[data-slot=image-compare-line]').getBoundingClientRect(), a = r.getBoundingClientRect(); return Math.abs((l.left + l.width / 2 - a.left) / a.width - 0.6) < 0.005; }");
+
+        await page.Keyboard.PressAsync("Home");
+        await Assertions.Expect(handle).ToHaveAttributeAsync("aria-valuetext", "0% unstyled");
+    }
+
+    [E2EFact]
     public async Task Image_compare_can_be_dragged_back_by_the_half_of_the_knob_outside()
     {
         await using var context = await fx.NewContextAsync();
@@ -146,11 +184,12 @@ public sealed class GuidedComponentsTests(DocsServerFixture fx)
             """
             el => {
                 window.__line = [];
+                const handle = el.querySelector('[data-slot=image-compare-handle]'), after = el.querySelector('[data-slot=image-compare-after]');
                 el.addEventListener('pointerdown', () => {
                     const end = performance.now() + 1500;
                     const look = () => {
-                        const at = parseFloat(el.style.getPropertyValue('--bz-image-compare-position'));
-                        const first = /\+ (-?[\d.]+)px/.exec(el.style.getPropertyValue('--bz-image-compare-clip'));
+                        const at = parseFloat(getComputedStyle(handle).getPropertyValue('--bz-image-compare-position'));
+                        const first = /\+ (-?[\d.]+)px/.exec(after.style.getPropertyValue('--bz-image-compare-clip'));
                         window.__line.push([at, first ? parseFloat(first[1]) : 0]);
                         if (performance.now() < end) requestAnimationFrame(look); else window.__done = true;
                     };

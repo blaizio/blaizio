@@ -58,6 +58,13 @@ public class ImageCompareRenderTests : BunitContext
     }
 
     [Fact]
+    public void Handle_only_is_marked_for_the_script_and_off_by_default()
+    {
+        Assert.False(Compare().Find("[data-bz-image-compare]").HasAttribute("data-handle-only"));
+        Assert.True(Compare(p => p.Add(x => x.HandleOnly, true)).Find("[data-bz-image-compare]").HasAttribute("data-handle-only"));
+    }
+
+    [Fact]
     public async Task The_style_attribute_keeps_the_first_position()
     {
         // The script owns the property after that: a rewritten attribute would pull the divider
