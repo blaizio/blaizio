@@ -9,7 +9,7 @@
  * territory and too small for a module of its own.
  */
 
-import { invokeDotNet } from './core';
+import { focusByPointer, invokeDotNet } from './core';
 import type { DotNetObjectReference } from './core';
 
 const THUMB_SELECTOR = '[data-bz-color-area-thumb]';
@@ -69,7 +69,7 @@ class ColorArea {
       /* no active pointer to capture - ignore */
     }
     event.preventDefault();
-    this.thumb?.focus();
+    focusByPointer(this.thumb);
 
     this.root.addEventListener('pointermove', this.onPointerMove);
     this.root.addEventListener('pointerup', this.onPointerUp);

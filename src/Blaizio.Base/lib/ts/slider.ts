@@ -13,7 +13,7 @@
  *    component never re-initialises the instance.
  */
 
-import { invokeDotNet } from './core';
+import { focusByPointer, invokeDotNet } from './core';
 import type { DotNetObjectReference } from './core';
 
 const THUMB_SELECTOR = '[data-bz-slider-thumb]';
@@ -161,7 +161,7 @@ class Slider {
       /* no active pointer to capture - ignore */
     }
     event.preventDefault();
-    this.thumbAt(index)?.focus();
+    focusByPointer(this.thumbAt(index));
 
     this.root.addEventListener('pointermove', this.onPointerMove);
     this.root.addEventListener('pointerup', this.onPointerUp);
@@ -178,7 +178,7 @@ class Slider {
       if (value === this.stackValue) return;
       this.activeIndex = value < this.stackValue ? this.stack[0]! : this.stack[this.stack.length - 1]!;
       this.stack = [];
-      this.thumbAt(this.activeIndex)?.focus();
+      focusByPointer(this.thumbAt(this.activeIndex));
     }
     void invokeDotNet(this.ref, 'OnInput', this.activeIndex, value);
   };

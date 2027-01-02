@@ -24,6 +24,9 @@ lockstep under one version.
   two, and the ring is solid ([#22](https://github.com/blaizio/blaizio/issues/22)).
 - **Button**: the focus border of the destructive, success, warning and info buttons is solid, and the
   outline button's focus border shows in dark mode in the Ember, Spark and Forge styles.
+- **Slider** and **Color Picker**: a click or a drag no longer leaves the focus ring on the handle. The
+  ring shows when a key is pressed, as on a native control. Styles of your own can tell the two
+  apart by `data-pointer-focus`, which the handle has after a press.
 - **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
   keyboard focus is. It only worked while the trigger had the focus
   ([#23](https://github.com/blaizio/blaizio/issues/23)).
