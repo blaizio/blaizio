@@ -1,0 +1,43 @@
+@namespace Blaizio.Ui
+@*
+    What a step holds, shown while the step is current. Place it after the list, or inside the
+    BzStepperItem of a vertical stepper, where it lines up with the title. Content for the number
+    after the last step is the closing page.
+*@
+
+<BaseStepperContent Step="@Step"
+                     KeepRendered="@KeepRendered"
+                     Class="@Tw.Merge(BaseClasses, InItem ? InItemClasses : null, Class)"
+                     Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseStepperContent>
+
+@code {
+    /// <summary>The number of the step this belongs to. One past the last step for the closing page.</summary>
+    [Parameter, EditorRequired] public int Step { get; set; }
+
+    /// <summary>Keep the content in the page while another step is open, so what was typed in it survives. Defaults to <see langword="false"/>.</summary>
+    [Parameter] public bool KeepRendered { get; set; }
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The step's content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private StepperItemContext? Item { get; set; }
+
+    private bool InItem => Item is not null;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-content").Merge(Attributes);
+
+    private const string BaseClasses =
+        "outline-none data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:duration-200";
+
+    private const string InItemClasses =
+        "ms-[calc(var(--bz-stepper-indicator)+0.75rem)] pt-3";
+}

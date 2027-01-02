@@ -1,0 +1,150 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@*
+    Headless stepper: a numbered sequence with one step open at a time. Owns the current step
+    (counted from 1), controllable via Value/DefaultValue/ValueChanged (use @bind-Value), and asks
+    OnValueChanging before leaving one, so a page can validate and stay. Completing the last step
+    moves Value one past it: every step is then done, and content for that number is the closing
+    page. The items register themselves, so the count needs no parameter.
+*@
+
+<CascadingValue Value="@_context" IsFixed="false">
+    <BasePrimitive Element="div" Attributes="BuildAttributes()" ChildContent="@ChildContent" />
+</CascadingValue>
+
+@code {
+    // Inert on a statically rendered page: see BzComponentBase.RequiresInteractivity.
+    protected override bool RequiresInteractivity => true;
+
+    /// <summary>The current step, counted from 1. Use with <c>@bind-Value</c>.</summary>
+    [Parameter] public int? Value { get; set; }
+
+    /// <summary>The step to start on when uncontrolled. Defaults to <c>1</c>.</summary>
+    [Parameter] public int? DefaultValue { get; set; }
+
+    /// <summary>Raised with the new step. Enables <c>@bind-Value</c>.</summary>
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    /// <summary>Raised before leaving a step. Call <c>PreventDefault</c> to stay on it.</summary>
+    [Parameter] public EventCallback<StepperChangingEvent> OnValueChanging { get; set; }
+
+    /// <summary>Raised once the last step is completed.</summary>
+    [Parameter] public EventCallback OnComplete { get; set; }
+
+    /// <summary>The axis the steps are laid out along. Defaults to <see cref="Blaizio.Orientation.Horizontal"/>.</summary>
+    [Parameter] public Orientation Orientation { get; set; } = Orientation.Horizontal;
+
+    /// <summary>
+    /// A step opens only once the ones before it are done, so the list leads back and never ahead.
+    /// Defaults to <see langword="true"/>; turn it off to let every step be opened at any time.
+    /// </summary>
+    [Parameter] public bool Linear { get; set; } = true;
+
+    /// <summary>Disables every control of the stepper.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The list of steps, their content and the buttons.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly ControllableState<int> _state = new();
+    private readonly Dictionary<object, int> _items = [];
+    private readonly Dictionary<object, int> _triggers = [];
+    private readonly Dictionary<object, int> _contents = [];
+    private StepperContext _context = default!;
+    private bool _busy;
+
+    internal string BaseId { get; } = Identifier.Create("bz-stepper");
+
+    protected override void OnParametersSet()
+    {
+        _state.Sync(
+            ControllableState.IsControlled(Value is not null, ValueChanged.HasDelegate, DefaultValue is not null),
+            Value ?? 1,
+            DefaultValue ?? 1);
+        Refresh();
+    }
+
+    private int Count => _items.Count == 0 ? 0 : _items.Values.Max();
+
+    private void Refresh() =>
+        _context = new StepperContext(this, _state.Value, Count, Orientation, Linear, Disabled, _busy);
+
+    private void Changed()
+    {
+        Refresh();
+        StateHasChanged();
+    }
+
+    internal void RegisterItem(object item, int step) => Register(_items, item, step);
+
+    internal void RegisterTrigger(object trigger, int step) => Register(_triggers, trigger, step);
+
+    internal void RegisterContent(object content, int step) => Register(_contents, content, step);
+
+    private void Register(Dictionary<object, int> parts, object part, int step)
+    {
+        if (parts.TryGetValue(part, out var known) && known == step) return;
+        parts[part] = step;
+        Changed();
+    }
+
+    internal void Unregister(object part)
+    {
+        if (_items.Remove(part) | _triggers.Remove(part) | _contents.Remove(part)) Changed();
+    }
+
+    internal bool HasTrigger(int step) => _triggers.ContainsValue(step);
+
+    internal bool HasContent(int step) => _contents.ContainsValue(step);
+
+    /// <summary>Go to the next step, or finish from the last one.</summary>
+    public Task NextAsync() => _context.CanGoForward ? MoveAsync(_state.Value + 1) : Task.CompletedTask;
+
+    /// <summary>Go back one step.</summary>
+    public Task PreviousAsync() => _context.CanGoBack ? MoveAsync(_state.Value - 1) : Task.CompletedTask;
+
+    /// <summary>Go to a step. <see cref="Linear"/> limits the list the user presses, not this call.</summary>
+    public Task GoToAsync(int step) =>
+        Disabled || _busy || step < 1 || step > Count ? Task.CompletedTask : MoveAsync(step);
+
+    private async Task MoveAsync(int to)
+    {
+        var from = _state.Value;
+        if (to == from) return;
+
+        var finishing = to > Count;
+        if (OnValueChanging.HasDelegate)
+        {
+            var change = new StepperChangingEvent(from, to, finishing);
+            // A second press while the handler runs would skip a step.
+            _busy = true;
+            Changed();
+            try
+            {
+                await OnValueChanging.InvokeAsync(change);
+            }
+            finally
+            {
+                _busy = false;
+                Changed();
+            }
+
+            if (change.DefaultPrevented) return;
+        }
+
+        await _state.SetAsync(to, ValueChanged);
+        Changed();
+        if (finishing) await OnComplete.InvokeAsync();
+    }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder()
+            .Data("bz-stepper", "")
+            .Data("orientation", Orientation.ToAttribute())
+            .Set("dir", DirAttribute);
+        if (Disabled) props.Data("disabled", "");
+        if (_context.Finished) props.Data("finished", "");
+        return props.Merge(Attributes, Class, Style);
+    }
+}

@@ -121,6 +121,7 @@ public sealed class GeneratorOptions
             // New in 0.4.0, each on a headless half and a script of its own in Blaizio.Base.
             ["image-compare"] = "0.4.0",
             ["signature"] = "0.4.0",
+            ["stepper"] = "0.4.0",
         };
 
     /// <summary>

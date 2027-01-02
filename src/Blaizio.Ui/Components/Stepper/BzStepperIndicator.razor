@@ -1,0 +1,84 @@
+@namespace Blaizio.Ui
+@*
+    The mark of a step: its number, a check once it is done, a warning when something in it is wrong
+    and a spinner while it works. Pass ChildContent (an icon) in place of the number.
+*@
+
+<span class="@Tw.Merge(BaseClasses, Class)" @attributes="ForwardedAttributes()">
+    @switch (ShowStateIcon ? State : StepperState.Upcoming)
+    {
+        case StepperState.Completed:
+            <BzIcon Icon="@BzGlyphs.Check" Class="size-[45%]" />
+            break;
+        case StepperState.Error:
+            <BzIcon Icon="@BzGlyphs.AlertTriangle" Class="size-[45%]" />
+            break;
+        case StepperState.Loading:
+            <BzIcon Icon="@BzGlyphs.Loader2" Class="size-[45%] animate-spin motion-reduce:animate-none" />
+            break;
+        default:
+            if (ChildContent is not null)
+            {
+                @ChildContent
+            }
+            else
+            {
+                @Item?.Step
+            }
+            break;
+    }
+    @if (StateLabel is { Length: > 0 } label)
+    {
+        <span class="sr-only">@label</span>
+    }
+</span>
+
+@code {
+    /// <summary>Show the check, the warning and the spinner in place of the number. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ShowStateIcon { get; set; } = true;
+
+    /// <summary>What a screen reader says for a step that is done. Defaults to <c>"Completed"</c>.</summary>
+    [Parameter] public string CompletedLabel { get; set; } = "Completed";
+
+    /// <summary>What a screen reader says for a step with an error. Defaults to <c>"Needs attention"</c>.</summary>
+    [Parameter] public string ErrorLabel { get; set; } = "Needs attention";
+
+    /// <summary>What a screen reader says for a step that is loading. Defaults to <c>"Loading"</c>.</summary>
+    [Parameter] public string LoadingLabel { get; set; } = "Loading";
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Your own mark, in place of the number.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private StepperItemContext? Item { get; set; }
+
+    private StepperState State => Item?.State ?? StepperState.Upcoming;
+
+    private string? StateLabel => State switch
+    {
+        StepperState.Completed => CompletedLabel,
+        StepperState.Error => ErrorLabel,
+        StepperState.Loading => LoadingLabel,
+        _ => null,
+    };
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-indicator").Data("state", State.ToAttribute()).Merge(Attributes);
+
+    private const string BaseClasses =
+        "bz-stepper-indicator relative z-1 flex size-(--bz-stepper-indicator) shrink-0 items-center justify-center border-[1.5px] " +
+        "border-input bg-background text-sm font-semibold text-muted-foreground tabular-nums transition-[color,background-color,border-color,box-shadow] " +
+        "group-data-vertical/stepper-item:row-span-2 group-data-vertical/stepper-item:self-start [&_svg:not([class*='size-'])]:size-[50%] " +
+        "group-hover/stepper-trigger:group-enabled/stepper-trigger:border-ring " +
+        "data-[state=current]:border-primary data-[state=current]:text-foreground data-[state=current]:ring-4 data-[state=current]:ring-primary/15 " +
+        "data-[state=loading]:border-primary data-[state=loading]:text-foreground " +
+        "data-[state=completed]:border-primary data-[state=completed]:bg-primary data-[state=completed]:text-primary-foreground " +
+        "data-[state=error]:border-destructive data-[state=error]:text-destructive data-[state=error]:ring-4 data-[state=error]:ring-destructive/15 " +
+        "group-focus-visible/stepper-trigger:ring-[3px] group-focus-visible/stepper-trigger:ring-ring " +
+        "group-focus-visible/stepper-trigger:ring-offset-2 group-focus-visible/stepper-trigger:ring-offset-background";
+}

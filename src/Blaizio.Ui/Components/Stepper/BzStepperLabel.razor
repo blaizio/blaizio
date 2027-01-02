@@ -1,0 +1,30 @@
+@namespace Blaizio.Ui
+@*
+    Lays out the indicator, title and description of a step the way BzStepperTrigger does, without
+    the button: for a list that only shows progress, such as the stages of an order.
+*@
+
+<div class="@Tw.Merge(LayoutClasses, Class)" @attributes="ForwardedAttributes()">@ChildContent</div>
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The indicator, the title and the description.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-label").Merge(Attributes);
+
+    // Two columns in a vertical list: the indicator spans both rows, the title and the description
+    // stack beside it. In a row everything stacks under the indicator.
+    internal const string LayoutClasses =
+        "grid max-w-full gap-x-3 " +
+        "group-data-horizontal/stepper-item:justify-items-center group-data-horizontal/stepper-item:px-1 " +
+        "group-data-horizontal/stepper-item:text-center " +
+        "group-data-vertical/stepper-item:grid-cols-[auto_minmax(0,1fr)] group-data-vertical/stepper-item:items-center " +
+        "group-data-vertical/stepper-item:text-start";
+}

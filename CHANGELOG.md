@@ -16,6 +16,8 @@ lockstep under one version.
   of the hand, thicknesses, inks, any other color, fonts, undo and redo, and download as PNG, JPEG,
   WebP or SVG. Every control can be hidden, the lists of pens, thicknesses, inks and fonts can be
   replaced, and the parts can be laid out by hand.
+- **Stepper**: numbered steps in a row or a column, with a check before each step is left that may
+  be asynchronous, error and loading states, and a closing page.
 - **Icons**: `BzGlyphs` has `ArrowBackUp`, `ArrowForwardUp`, `Eraser`, `Download`, `Upload`,
   `Feather`, `Ballpen`, `Highlight` and `Brush`.
 

@@ -1,0 +1,41 @@
+@namespace Blaizio.Ui
+@*
+    Moves the stepper back one step. Disabled on the first step and once the stepper is finished.
+*@
+
+<BaseStepperPrevious Attributes="ForwardedAttributes()" RenderAs="@(RenderAs ?? DefaultButton)" />
+
+@code {
+    /// <summary>Button variant for the default button. Defaults to <see cref="ButtonVariant.Outline"/>.</summary>
+    [Parameter] public ButtonVariant Variant { get; set; } = ButtonVariant.Outline;
+
+    /// <summary>Button size for the default button. Defaults to <see cref="ButtonSize.Default"/>.</summary>
+    [Parameter] public ButtonSize Size { get; set; } = ButtonSize.Default;
+
+    /// <summary>Extra classes for the default button, merged over its own.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The label. Defaults to <c>"Back"</c>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Render the behaviour onto your own element instead of the default <c>&lt;BzButton&gt;</c>.</summary>
+    [Parameter] public RenderFragment<BzRenderProps>? RenderAs { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-previous").Merge(Attributes);
+
+    private RenderFragment<BzRenderProps> DefaultButton => props =>
+        @<BzButton Variant="Variant" Size="Size" Type="ButtonType.Button" Class="@Class" Attributes="props.Attributes">
+            @if (ChildContent is not null)
+            {
+                @ChildContent
+            }
+            else
+            {
+                @:Back
+            }
+        </BzButton>;
+}
