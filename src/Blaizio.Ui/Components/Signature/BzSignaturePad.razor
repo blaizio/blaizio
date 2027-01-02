@@ -1,0 +1,122 @@
+@namespace Blaizio.Ui
+@*
+    The surface of a BzSignature: takes strokes in the drawing mode, shows the typed name in the
+    typing mode, and takes a dropped or chosen picture in the picture mode. It keeps the proportions
+    of the signature's Width and Height at every size.
+*@
+
+<div class="@Tw.Merge(BaseClasses, White ? "bg-white dark:bg-white" : null, Class)"
+     style="aspect-ratio:@(Aspect)"
+     @attributes="ForwardedAttributes()">
+    @if (Uploading)
+    {
+        <BzAttachmentDropzone Multiple="false"
+                              Accept="image/png,image/jpeg,image/webp"
+                              MaxFileSize="@Root.MaxUploadSize"
+                              Disabled="@Root.Disabled"
+                              AriaLabel="@Root.Labels.UploadPrompt"
+                              OnFilesAccepted="@ReadAsync"
+                              OnFilesRejected="@Reject"
+                              Class="absolute inset-0 size-full rounded-[inherit] border-0 bg-transparent">
+            <BzIcon Icon="@BzGlyphs.Upload" Class="size-5 text-muted-foreground" />
+            <span class="px-6 text-center text-sm text-muted-foreground">@Root.Labels.UploadPrompt</span>
+        </BzAttachmentDropzone>
+    }
+    else
+    {
+        @if (Root.ShowGuide && Root.CurrentMode != SignatureMode.Upload)
+        {
+            <span aria-hidden="true" data-slot="signature-guide" class="pointer-events-none absolute inset-x-[6%] top-[72%] border-b border-input"></span>
+        }
+        @if (Root.ShowPlaceholder && Root.CurrentValue is null && Root.CurrentMode == SignatureMode.Draw && !Root.ReadOnly)
+        {
+            <span aria-hidden="true" data-slot="signature-placeholder" class="@PlaceholderClasses">@Root.Labels.DrawPlaceholder</span>
+        }
+        <BaseSignaturePad @ref="_pad"
+                           Value="@Root.CurrentValue"
+                           Width="@Root.Width"
+                           Height="@Root.Height"
+                           Drawable="@(Root.Editable && Root.CurrentMode == SignatureMode.Draw)"
+                           Pen="@Root.CurrentPen"
+                           Thickness="@Root.CurrentThickness"
+                           Color="@Root.CurrentInk"
+                           FontSource="@FontSource"
+                           InkClass="@(Root.AdaptInk ? AdaptiveInk : PlainInk)"
+                           AriaLabel="@(Root.CurrentValue is null ? Root.Labels.EmptyPad : Root.Labels.SignedPad)"
+                           OnStroke="@Root.AddStrokeAsync"
+                           OnTextFitted="@Root.FitTextAsync"
+                           Class="absolute inset-0 size-full outline-none data-drawable:cursor-crosshair data-drawable:touch-none" />
+    }
+</div>
+@if (Root.UploadError is { } error)
+{
+    <p role="alert" class="text-sm text-destructive">@error</p>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private BaseSignaturePad? _pad;
+
+    private BzSignature Root => Signature
+        ?? throw new InvalidOperationException($"{nameof(BzSignaturePad)} must be placed inside a {nameof(BzSignature)}.");
+
+    private bool Uploading => Root.CurrentMode == SignatureMode.Upload && Root.CurrentValue is null && !Root.ReadOnly;
+
+    // Most pictures of a signature are ink on white or on nothing: both need paper under them.
+    private bool White => Root.CurrentValue is { Mode: SignatureMode.Upload };
+
+    private string Aspect =>
+        FormattableString.Invariant($"{Root.CurrentValue?.Width ?? Root.Width}/{Root.CurrentValue?.Height ?? Root.Height}");
+
+    // A stored signature names a family; its file is known when the font is still on the list.
+    private string? FontSource =>
+        Root.CurrentValue is { Mode: SignatureMode.Type } typed
+            ? Root.Fonts.Append(Root.CurrentFont).FirstOrDefault(font => font.Family == typed.FontFamily)?.Source
+            : null;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_pad is not null) Root.RegisterPad(_pad);
+    }
+
+    private async Task ReadAsync(IReadOnlyList<IBrowserFile> files)
+    {
+        var file = files[0];
+        using var bytes = new MemoryStream();
+        await using (var stream = file.OpenReadStream(Root.MaxUploadSize))
+        {
+            await stream.CopyToAsync(bytes);
+        }
+
+        Root.UploadError = null;
+        await Root.SetImageAsync($"data:{file.ContentType};base64,{Convert.ToBase64String(bytes.ToArray())}");
+    }
+
+    private void Reject(IReadOnlyList<AttachmentRejection> rejections) =>
+        Root.UploadError = rejections[0].Reason == AttachmentRejectionReason.TooLarge
+            ? Root.Labels.UploadTooLarge
+            : Root.Labels.UploadUnsupported;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "signature-pad").Merge(Attributes);
+
+    private const string BaseClasses =
+        "bz-signature-pad relative w-full overflow-hidden border border-input bg-background transition-[color,border-color] " +
+        "group-aria-invalid/signature:border-destructive group-data-disabled/signature:opacity-50";
+
+    private const string PlaceholderClasses =
+        "pointer-events-none absolute inset-x-[6%] top-[72%] mt-2 truncate text-xs text-muted-foreground";
+
+    // The stored color is ink on paper. On a dark surface near-black ink would vanish: only what
+    // the screen shows is lifted, hue and all kept.
+    private const string PlainInk = "fill-(--bz-signature-ink)";
+
+    private const string AdaptiveInk = "fill-(--bz-signature-ink) dark:fill-[oklch(from_var(--bz-signature-ink)_max(l,0.78)_c_h)]";
+}

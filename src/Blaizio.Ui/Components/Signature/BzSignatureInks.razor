@@ -1,0 +1,58 @@
+@namespace Blaizio.Ui
+@*
+    The row of inks, from the signature's Inks, and a last one for any color, which opens a
+    BzColorPicker. Renders in the drawing and typing modes.
+*@
+
+@if (Signature is { ReadOnly: false } root && root.CurrentMode != SignatureMode.Upload)
+{
+    <div class="@Tw.Merge("flex items-center gap-1", Class)" @attributes="ForwardedAttributes()">
+        @if (root.ShowInks && root.Inks.Count > 0)
+        {
+            <BzToggleGroup Value="@root.CurrentInk"
+                           ValueChanged="@Pick"
+                           Disabled="@root.Disabled"
+                           Spacing="1"
+                           Attributes="@(new Dictionary<string, object> { ["aria-label"] = root.Labels.Ink })">
+                @foreach (var ink in root.Inks)
+                {
+                    <BzToggleGroupItem @key="ink" Value="@ink.Color" Class="@ItemClasses" aria-label="@ink.Name">
+                        <RenderAs Context="item">
+                            <BzSignatureTooltip Text="@ink.Name" Attributes="item.Attributes" Context="button">
+                                <button @attributes="button" type="button" disabled="@root.Disabled">
+                                    <span aria-hidden="true" class="@SwatchClasses" style="--bz-signature-ink:@ink.Color"></span>
+                                </button>
+                            </BzSignatureTooltip>
+                        </RenderAs>
+                    </BzToggleGroupItem>
+                }
+            </BzToggleGroup>
+        }
+        @if (root.ShowCustomInk)
+        {
+            <BzSignatureCustomInk />
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private Task Pick(string? ink) => ink is null ? Task.CompletedTask : Signature!.SetInkAsync(ink);
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "signature-inks").Merge(Attributes);
+
+    private const string ItemClasses =
+        "group/signature-ink size-8 min-w-8 rounded-full p-0 hover:bg-transparent aria-pressed:bg-transparent data-[state=on]:bg-transparent";
+
+    private const string SwatchClasses =
+        "size-5 rounded-full bg-(--bz-signature-ink) ring-offset-2 ring-offset-background transition-shadow " +
+        "inset-ring inset-ring-foreground/20 group-data-[state=on]/signature-ink:ring-2 group-data-[state=on]/signature-ink:ring-ring";
+}

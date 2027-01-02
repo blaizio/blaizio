@@ -1,0 +1,80 @@
+@namespace Blaizio.Ui
+@*
+    An ink of any color: a round button that opens a BzColorPicker. BzSignatureInks ends with it. The
+    picker and the button follow the pointer by themselves, and the signature gets the color when it
+    is let go: a signature that renders on every move of a drag makes the picker lag.
+*@
+
+@if (Signature is { ReadOnly: false } root)
+{
+    <BzPopover OpenChanged="OnOpenChanged">
+        <BzPopoverTrigger Attributes="ForwardedAttributes()">
+            <RenderAs Context="trigger">
+                <BzSignatureTooltip Text="@root.Labels.CustomInk" Attributes="trigger.Attributes" Context="button">
+                    <BzButton Variant="ButtonVariant.Ghost"
+                              Size="ButtonSize.IconSm"
+                              Type="ButtonType.Button"
+                              Disabled="@root.Disabled"
+                              Class="@Tw.Merge(BaseClasses, Class)"
+                              Attributes="button">
+                        <span aria-hidden="true"
+                              class="@Tw.Merge(SwatchClasses, IsCustom ? ChosenClasses : RainbowClasses)"
+                              style="--bz-signature-ink:@Color"></span>
+                    </BzButton>
+                </BzSignatureTooltip>
+            </RenderAs>
+        </BzPopoverTrigger>
+        <BzPopoverContent Class="w-auto p-3" aria-label="@root.Labels.CustomInk">
+            <BzColorPicker Value="@Color"
+                           ValueChanged="@(color => _picking = color)"
+                           OnValueCommit="@CommitAsync"
+                           Bordered="false"
+                           Size="ColorPickerSize.Sm"
+                           Disabled="@root.Disabled" />
+        </BzPopoverContent>
+    </BzPopover>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the button.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    // The color under the pointer, until it is let go.
+    private string? _picking;
+
+    private string Color => _picking ?? Signature!.CurrentInk;
+
+    private bool IsCustom => Signature!.Inks.All(ink => ink.Color != Color);
+
+    private async Task CommitAsync()
+    {
+        if (_picking is not { } color) return;
+        _picking = null;
+        await Signature!.SetInkAsync(color);
+    }
+
+    // Closed in the middle of a drag, by Escape: the color that shows is the one that stays.
+    private Task OnOpenChanged(bool open) => open ? Task.CompletedTask : CommitAsync();
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder()
+            .Data("slot", "signature-custom-ink")
+            .Aria("label", Signature!.Labels.CustomInk)
+            .Merge(Attributes);
+
+    private const string BaseClasses =
+        "size-8 rounded-full p-0 hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent dark:aria-expanded:bg-transparent";
+
+    private const string SwatchClasses =
+        "size-5 rounded-full bg-(--bz-signature-ink) ring-offset-2 ring-offset-background inset-ring inset-ring-foreground/20";
+
+    private const string ChosenClasses = "ring-2 ring-ring";
+
+    private const string RainbowClasses =
+        "bg-[conic-gradient(from_90deg,#ef4444,#eab308,#22c55e,#06b6d4,#3b82f6,#d946ef,#ef4444)]";
+}

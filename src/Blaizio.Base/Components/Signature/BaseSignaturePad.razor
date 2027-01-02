@@ -1,0 +1,204 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+@using System.Globalization
+@using System.Text
+@using static Blaizio.SignatureValue
+@*
+    Headless signature surface: an SVG that shows a SignatureValue and, while Drawable, turns pointer
+    movement into strokes. ts/signature.ts draws the line under the pointer and hands the finished
+    outline over (OnStroke); this component renders it from then on. The surface has one fixed
+    coordinate system (Width x Height) whatever its size on screen, so a signature made on a phone
+    looks the same on a desktop, in an export and in a document.
+
+    The ink is published as --bz-signature-ink on every shape and painted by InkClass, which lets a
+    styled layer lighten it on a dark page without changing the color that is stored.
+*@
+
+<svg @ref="_svg" @attributes="BuildAttributes()">
+    <g data-bz-signature-ink>
+        @switch (Value?.Mode)
+        {
+            case SignatureMode.Draw:
+                foreach (var stroke in Value.Strokes)
+                {
+                    <path d="@stroke.Path" class="@InkClass" data-color="@stroke.Color"
+                          style="@InkStyle(stroke.Color)" fill-opacity="@Number(stroke.Opacity)" />
+                }
+                break;
+            case SignatureMode.Type:
+                <BasePrimitive Element="text" Attributes="TextAttributes(Value)">@Value.Text</BasePrimitive>
+                break;
+            case SignatureMode.Upload:
+                <image width="@Number(Value.Width)" height="@Number(Value.Height)" href="@Value.Image" />
+                break;
+        }
+    </g>
+    @* The script's own: lines on their way to C#. Blazor renders nothing in here. *@
+    <g data-bz-signature-live></g>
+</svg>
+
+@code {
+    // Inert on a statically rendered page: see BzComponentBase.RequiresInteractivity.
+    protected override bool RequiresInteractivity => Drawable;
+
+    /// <summary>The signature to show.</summary>
+    [Parameter] public SignatureValue? Value { get; set; }
+
+    /// <summary>The width of the coordinate system for a new signature. Defaults to <c>600</c>.</summary>
+    [Parameter] public double Width { get; set; } = 600;
+
+    /// <summary>The height of the coordinate system for a new signature. Defaults to <c>240</c>.</summary>
+    [Parameter] public double Height { get; set; } = 240;
+
+    /// <summary>Take strokes from the pointer.</summary>
+    [Parameter] public bool Drawable { get; set; }
+
+    /// <summary>The pen new strokes are drawn with. Defaults to <see cref="SignaturePen.Fountain"/>.</summary>
+    [Parameter] public SignaturePen Pen { get; set; } = SignaturePen.Fountain;
+
+    /// <summary>The thickness of new strokes, in the units of <see cref="Width"/>. Defaults to <c>3</c>.</summary>
+    [Parameter] public double Thickness { get; set; } = 3;
+
+    /// <summary>The ink of new strokes, any CSS color.</summary>
+    [Parameter] public string Color { get; set; } = "#18181b";
+
+    /// <summary>The font file of a typed signature, loaded before the text is measured.</summary>
+    [Parameter] public string? FontSource { get; set; }
+
+    /// <summary>Class on every shape. It has to paint the shape with <c>var(--bz-signature-ink)</c>.</summary>
+    [Parameter] public string InkClass { get; set; } = "";
+
+    /// <summary>Accessible name of the surface. Defaults to <c>"Signature"</c>.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Signature";
+
+    /// <summary>Raised with a finished stroke. Add it to <see cref="Value"/> to keep it.</summary>
+    [Parameter] public EventCallback<SignatureStroke> OnStroke { get; set; }
+
+    /// <summary>Raised with the size a typed name fits the pad at. Store it as <see cref="SignatureValue.FontSize"/>.</summary>
+    [Parameter] public EventCallback<double> OnTextFitted { get; set; }
+
+    // A stroke arrives in parts (one message to a server circuit holds 32 KB) and is put together
+    // here. The cap is far above any signature: it bounds what one page can make a server hold.
+    private const int MaxStrokeLength = 400_000;
+
+    private readonly JsInstance _instance = new();
+    private readonly Dictionary<int, StringBuilder> _incoming = [];
+    private DotNetObjectReference<BaseSignaturePad>? _selfRef;
+    private ElementReference _svg;
+    private (string? Text, string? Family, string? Weight, string? Source) _fitted;
+
+    private double ViewWidth => Value?.Width ?? Width;
+    private double ViewHeight => Value?.Height ?? Height;
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder()
+            .Data("bz-signature-pad", "")
+            .Set("viewBox", $"0 0 {Number(ViewWidth)} {Number(ViewHeight)}")
+            .Set("role", "img")
+            .Aria("label", AriaLabel);
+
+        if (Drawable)
+        {
+            // Read by the script at the start of every stroke, so a pen changed between two needs
+            // no call of its own.
+            props.Data("drawable", "")
+                .Set("tabindex", "-1")
+                .Data("thickness", Thickness.ToString(CultureInfo.InvariantCulture))
+                .Data("color", Color)
+                .Data("ink-class", InkClass)
+                .Data("pen", string.Join(' ', new[] { Pen.Thin, Pen.Thick, Pen.Smoothing, Pen.Opacity, Pen.Taper ? 1 : 0 }
+                    .Select(part => part.ToString(CultureInfo.InvariantCulture))));
+        }
+
+        return props.Merge(Attributes, Class, Style);
+    }
+
+    // A stored signature may come from anyone: a color that would end the declaration is not one.
+    private static string InkStyle(string? color) =>
+        $"--bz-signature-ink:{(color is null || color.AsSpan().IndexOfAny(";{}") >= 0 ? "currentcolor" : color)}";
+
+    // A Razor <text> is not the SVG one, hence the primitive.
+    private IReadOnlyDictionary<string, object> TextAttributes(SignatureValue typed) =>
+        new PropBuilder()
+            .Set("x", Number(typed.Width / 2))
+            .Set("y", Number(typed.BaselineY))
+            .Set("text-anchor", "middle")
+            .Set("font-family", typed.FontFamily)
+            .Set("font-weight", typed.FontWeight)
+            .Set("font-size", Number(typed.FontSize))
+            .Set("class", InkClass)
+            .Set("style", InkStyle(typed.Color))
+            .Data("color", typed.Color)
+            .Data("font-source", FontSource)
+            .Merge(null);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _selfRef = DotNetObjectReference.Create(this);
+            await _instance.CreateAsync(Js, "./_content/blaizio.base/dist/signature.js", "createSignaturePad", _svg, _selfRef);
+        }
+
+        if (!_instance.IsCreated || Value is not { Mode: SignatureMode.Type, Text.Length: > 0 } typed || !OnTextFitted.HasDelegate) return;
+
+        var wanted = (typed.Text, typed.FontFamily, typed.FontWeight, FontSource);
+        if (wanted == _fitted) return;
+        _fitted = wanted;
+        var size = await _instance.InvokeAsync<double>("fitText", typed.Text, typed.FontFamily, typed.FontWeight, FontSource, ViewWidth, ViewHeight, typed.BaselineY);
+        // Typed on while the script measured: the next answer is on its way.
+        if (size > 0 && wanted == _fitted && Math.Abs(size - typed.FontSize) > 0.05) await OnTextFitted.InvokeAsync(size);
+    }
+
+    /// <summary>ts/signature.ts sends the outline of a finished stroke in parts.</summary>
+    [JSInvokable]
+    public void OnStrokePart(int id, string part)
+    {
+        if (!Drawable) return;
+        if (!_incoming.TryGetValue(id, out var path)) _incoming[id] = path = new StringBuilder();
+        if (path.Length + part.Length <= MaxStrokeLength) path.Append(part);
+    }
+
+    /// <summary>ts/signature.ts calls this after the last part, and then drops the line it drew itself.</summary>
+    [JSInvokable]
+    public async Task OnStrokeEnd(int id, string color, double opacity)
+    {
+        if (!_incoming.Remove(id, out var path) || !Drawable) return;
+        await OnStroke.InvokeAsync(new SignatureStroke { Path = path.ToString(), Color = color, Opacity = Math.Clamp(opacity, 0, 1) });
+    }
+
+    /// <summary>
+    /// The signature as a picture file: the bytes of a PNG, JPEG, WebP or SVG. Empty when there is
+    /// no signature. Needs an interactive page; <see cref="SignatureValue.ToSvg"/> does not.
+    /// </summary>
+    public async Task<byte[]> ToImageAsync(SignatureImageOptions? options = null)
+    {
+        if (Value is null || !_instance.IsCreated) return [];
+        options ??= new SignatureImageOptions();
+        await using var reference = await _instance.InvokeAsync<IJSStreamReference?>(
+            "toImage", options.ContentType, options.Scale, options.Trim, options.Background);
+        if (reference is null) return [];
+
+        await using var stream = await reference.OpenReadStreamAsync(maxAllowedSize: 32 * 1024 * 1024);
+        using var bytes = new MemoryStream();
+        await stream.CopyToAsync(bytes);
+        return bytes.ToArray();
+    }
+
+    /// <summary>Saves the signature to the visitor's downloads. The extension follows the format.</summary>
+    public async Task DownloadAsync(string fileName = "signature", SignatureImageOptions? options = null)
+    {
+        if (Value is null) return;
+        options ??= new SignatureImageOptions();
+        await _instance.InvokeVoidAsync("download", fileName, options.ContentType, options.Scale, options.Trim, options.Background);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _instance.DisposeAsync();
+        _selfRef?.Dispose();
+    }
+}

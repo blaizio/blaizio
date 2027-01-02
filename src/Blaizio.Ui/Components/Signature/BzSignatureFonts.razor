@@ -1,0 +1,54 @@
+@namespace Blaizio.Ui
+@*
+    The list of fonts, from the signature's Fonts, each written in itself. Renders in the typing
+    mode only.
+*@
+
+@if (Signature is { ReadOnly: false, CurrentMode: SignatureMode.Type } root)
+{
+    @if (FontFaces is { Length: > 0 } faces)
+    {
+        <style>@((MarkupString)faces)</style>
+    }
+    <BzSelect Value="@root.CurrentFont.Name" ValueChanged="@Pick" Disabled="@root.Disabled">
+        <BzSelectTrigger Size="SelectTriggerSize.Sm" AriaLabel="@($"{root.Labels.Font}: {root.CurrentFont.Name}")" Class="@Class" Attributes="ForwardedAttributes()">
+            <span class="truncate" style="@Style(root.CurrentFont)">@root.CurrentFont.Name</span>
+        </BzSelectTrigger>
+        <BzSelectContent>
+            @foreach (var font in root.Fonts)
+            {
+                <BzSelectItem @key="font" Value="@font.Name">
+                    <span class="text-lg leading-tight" style="@Style(font)">@font.Name</span>
+                </BzSelectItem>
+            }
+        </BzSelectContent>
+    </BzSelect>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private static string Style(SignatureFont font) => $"font-family:{font.Family};font-weight:{font.Weight}";
+
+    // The pad loads the font in use by itself; these are for the list. A face costs nothing until
+    // text is shown in it.
+    private string FontFaces =>
+        string.Concat(Signature!.Fonts.Where(font => font.Source is not null).Select(font =>
+            $"@font-face{{font-family:\"{Quote(font.Family.Split(',')[0].Trim().Trim('\'', '"'))}\";font-weight:{Quote(font.Weight)};font-display:swap;src:url(\"{Quote(font.Source!)}\")}}"));
+
+    // Keeps a stray quote or bracket inside the string it stands in.
+    private static string Quote(string text) =>
+        text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("<", "\\3c ").Replace("\n", "");
+
+    private Task Pick(string? name) =>
+        Signature!.Fonts.FirstOrDefault(font => font.Name == name) is { } picked ? Signature.SetFontAsync(picked) : Task.CompletedTask;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "signature-fonts").Merge(Attributes);
+}

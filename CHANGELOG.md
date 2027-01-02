@@ -12,6 +12,10 @@ lockstep under one version.
 - **Image Compare**: two stacked images, or any markup, with a divider to drag. Horizontal or
   vertical, by pointer, touch and keyboard, or following the mouse. The knob stays on the line and
   whole to the very ends, and with `Glide` the line travels to a press and bends on the way.
+- **Signature**: a signature that is drawn, typed or uploaded. Pens that follow the speed or pressure
+  of the hand, thicknesses, inks, any other color, fonts, undo and redo, and download as PNG, JPEG,
+  WebP or SVG. Every control can be hidden, the lists of pens, thicknesses, inks and fonts can be
+  replaced, and the parts can be laid out by hand.
 - **Icons**: `BzGlyphs` has `ArrowBackUp`, `ArrowForwardUp`, `Eraser`, `Download`, `Upload`,
   `Feather`, `Ballpen`, `Highlight` and `Brush`.
 
