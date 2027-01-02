@@ -516,35 +516,6 @@ code:where(:not(.typeset *), .not-typeset, .not-typeset *) {
   }
 }
 
-/* The hero wipe: a native range input spans the stage so keyboard and screen readers get a
-   real slider, but only its thumb (a full-height strip on the divider) takes the pointer, so
-   the live dashboard under the rest of the stage stays clickable. */
-.landing-wipe {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  pointer-events: none;
-  margin: 0;
-}
-.landing-wipe::-webkit-slider-runnable-track { height: 100%; background: transparent; }
-.landing-wipe::-moz-range-track { height: 100%; background: transparent; }
-.landing-wipe::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  pointer-events: auto;
-  width: 48px;
-  height: var(--wipe-h, 36rem);
-  background: transparent;
-  cursor: ew-resize;
-}
-.landing-wipe::-moz-range-thumb {
-  pointer-events: auto;
-  width: 48px;
-  height: var(--wipe-h, 36rem);
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  cursor: ew-resize;
-}
 /* Look picker crosshair (LandingLookPicker): while a cell is hovered, or keyboard-focused with
    nothing hovered, every cell outside its row and column dims and that row's and column's headers
    light up. The pointer wins over focus, so the kept cell (focused when the panel opens) never
@@ -571,15 +542,6 @@ code:where(:not(.typeset *), .not-typeset, .not-typeset *) {
 .landing-looks:not(:has(button:hover)):has(button[data-col="5"]:focus-visible) :is(button, [role=columnheader])[data-col="5"] { opacity: 1; color: var(--foreground); }
 .landing-looks:not(:has(button:hover)):has(button[data-col="6"]:focus-visible) :is(button, [role=columnheader])[data-col="6"] { opacity: 1; color: var(--foreground); }
 .landing-looks:not(:has(button:hover)):has(button[data-col="7"]:focus-visible) :is(button, [role=columnheader])[data-col="7"] { opacity: 1; color: var(--foreground); }
-
-/* At 0 and 100 there is nothing left to divide: the line fades and the knob alone marks the edge. */
-[data-wipe-edge] [data-wipe-handle] {
-  opacity: 0;
-}
-.landing-wipe:focus-visible ~ [data-wipe-knob] {
-  outline: 3px solid var(--ring);
-  outline-offset: 3px;
-}
 
 /* The Base layer under the wipe shows real browser defaults: preflight resets native controls,
    so each one reverts to the user-agent look. */

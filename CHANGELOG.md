@@ -8,6 +8,22 @@ lockstep under one version.
 
 ## Unreleased
 
+### Added
+- **Image Compare**: two stacked images, or any markup, with a divider to drag. Horizontal or
+  vertical, by pointer, touch and keyboard, or following the mouse. The knob stays on the line and
+  whole to the very ends, and with `Glide` the line travels to a press and bends on the way.
+  `HandleOnly` leaves live content beside the divider usable.
+- **Signature**: a signature that is drawn, typed or uploaded. Pens that follow the speed or pressure
+  of the hand, thicknesses, inks, any other color, fonts, undo and redo, and download as PNG, JPEG,
+  WebP or SVG. Every control can be hidden, the lists of pens, thicknesses, inks and fonts can be
+  replaced, and the parts can be laid out by hand.
+- **Stepper**: numbered steps in a row or a column, with a check before each step is left that may
+  be asynchronous, error and loading states, and a closing page.
+- **Tour**: a guided walk through a page that lights one element at a time, and `BzTourHotspot`, a
+  tip behind a pulsing dot.
+- **Icons**: `BzGlyphs` has `ArrowBackUp`, `ArrowForwardUp`, `Eraser`, `Download`, `Upload`,
+  `Feather`, `Ballpen`, `Highlight` and `Brush`.
+
 ### Changed
 - **Dependencies**: `@floating-ui/dom` 1.8.1 (was 1.8.0) in Blaizio.Base, which places every popup,
   menu and tooltip. It corrects positions inside scaled containers and under the CSS `zoom`
@@ -24,6 +40,9 @@ lockstep under one version.
   two, and the ring is solid ([#22](https://github.com/blaizio/blaizio/issues/22)).
 - **Button**: the focus border of the destructive, success, warning and info buttons is solid, and the
   outline button's focus border shows in dark mode in the Ember, Spark and Forge styles.
+- **Slider** and **Color Picker**: a click or a drag no longer leaves the focus ring on the handle. The
+  ring shows when a key is pressed, as on a native control. Styles of your own can tell the two
+  apart by `data-pointer-focus`, which the handle has after a press.
 - **Tooltip** (Blaizio.Base): Escape closes a tooltip that was opened by hovering, wherever the
   keyboard focus is. It only worked while the trigger had the focus
   ([#23](https://github.com/blaizio/blaizio/issues/23)).

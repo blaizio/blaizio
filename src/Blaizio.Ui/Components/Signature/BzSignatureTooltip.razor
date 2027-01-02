@@ -1,0 +1,38 @@
+@namespace Blaizio.Ui
+@*
+    The tooltip of a signature's buttons and inks, on hover and on keyboard focus. It adds no element
+    of its own, and shows nothing while the signature's ShowTooltips is off or there is no Text. For
+    a button of your own in a layout of your own:
+
+        <BzSignatureTooltip Text="Print" aria-label="Print">
+            <BzButton Size="ButtonSize.IconSm" OnClick="Print" Attributes="context">...</BzButton>
+        </BzSignatureTooltip>
+*@
+
+@if (string.IsNullOrEmpty(Text) || Signature is { ShowTooltips: false })
+{
+    @ChildContent?.Invoke(Attributes ?? new Dictionary<string, object>())
+}
+else
+{
+    <BzTooltip>
+        @* The button's own attributes go through the trigger: a data-state or data-slot of theirs wins. *@
+        <BzTooltipTrigger Attributes="Attributes">
+            <RenderAs Context="trigger">@ChildContent?.Invoke(trigger.Attributes)</RenderAs>
+        </BzTooltipTrigger>
+        <BzTooltipContent>@Text<BzTooltipArrow /></BzTooltipContent>
+    </BzTooltip>
+}
+
+@code {
+    /// <summary>What the tooltip says. It does not name the button for a screen reader: give that an <c>aria-label</c>.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>The button. It receives the attributes to put on it.</summary>
+    [Parameter] public RenderFragment<IReadOnlyDictionary<string, object>>? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, handed to the button.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+}

@@ -1,0 +1,439 @@
+@namespace Blaizio.Ui
+@*
+    Styled signature field - drawn, typed or uploaded. With no ChildContent it lays itself out: the
+    ways to sign, the surface, and the pens, inks and fonts, each of which a Show parameter turns
+    off. The Pens, Thicknesses, Inks and Fonts lists replace what is on offer.
+
+        <BzSignature @bind-Value="_signature" />
+
+    For a layout of your own, put the parts inside in any order; the ones left out are gone:
+
+        <BzSignature @bind-Value="_signature">
+            <BzSignaturePad />
+            <BzSignatureInks />
+            <BzSignatureClear />
+        </BzSignature>
+
+    The value is plain data (SignatureValue): store it as JSON, or call ToSvg() on it.
+*@
+
+<CascadingValue Value="this">
+    <div @attributes="BuildAttributes()">
+        @if (ChildContent is not null)
+        {
+            @ChildContent
+        }
+        else
+        {
+            @if (HasHeader)
+            {
+                <div data-slot="signature-header" class="flex min-h-8 flex-wrap items-center gap-2">
+                    @if (ShowModes && Modes.Count > 1 && !ReadOnly)
+                    {
+                        <BzSignatureModes />
+                    }
+                    <div class="ms-auto flex items-center gap-0.5">
+                        @if (ShowUndo && !ReadOnly && CurrentMode == SignatureMode.Draw)
+                        {
+                            <BzSignatureUndo />
+                            <BzSignatureRedo />
+                        }
+                        @if (ShowClear && !ReadOnly)
+                        {
+                            <BzSignatureClear />
+                        }
+                        @if (ShowDownload)
+                        {
+                            <BzSignatureDownload />
+                        }
+                    </div>
+                </div>
+            }
+            <BzSignatureText />
+            <BzSignaturePad />
+            @if (HasFooter)
+            {
+                <div data-slot="signature-footer" class="flex flex-wrap items-center gap-2">
+                    @if (ShowPens && Pens.Count > 1)
+                    {
+                        <BzSignaturePens />
+                    }
+                    @if (ShowThickness && Thicknesses.Count > 1)
+                    {
+                        <BzSignatureThickness />
+                    }
+                    @if (ShowFonts && Fonts.Count > 1)
+                    {
+                        <BzSignatureFonts />
+                    }
+                    @if (HasInks)
+                    {
+                        <BzSignatureInks />
+                    }
+                </div>
+            }
+        }
+        <BaseHiddenInput Name="@Name" Value="@CurrentValue?.ToSvg()" Disabled="@Disabled" />
+    </div>
+</CascadingValue>
+
+@code {
+    // --- value ---
+
+    /// <summary>The signature, or <see langword="null"/> while there is none. Use with <c>@bind-Value</c>.</summary>
+    [Parameter] public SignatureValue? Value { get; set; }
+
+    /// <summary>The signature to start with when uncontrolled.</summary>
+    [Parameter] public SignatureValue? DefaultValue { get; set; }
+
+    /// <summary>Raised after every stroke, letter, picture, undo and clear. Enables <c>@bind-Value</c>.</summary>
+    [Parameter] public EventCallback<SignatureValue?> ValueChanged { get; set; }
+
+    /// <summary>The form field name: a plain form post then carries the signature as an SVG document.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    // --- ways to sign ---
+
+    /// <summary>The ways to sign on offer. Defaults to all of them; the first one is open at the start.</summary>
+    [Parameter] public IReadOnlyList<SignatureMode> Modes { get; set; } = [SignatureMode.Draw, SignatureMode.Type, SignatureMode.Upload];
+
+    /// <summary>The way in use. Use with <c>@bind-Mode</c>.</summary>
+    [Parameter] public SignatureMode? Mode { get; set; }
+
+    /// <summary>Raised when the signer picks another way. Enables <c>@bind-Mode</c>.</summary>
+    [Parameter] public EventCallback<SignatureMode> ModeChanged { get; set; }
+
+    // --- what is on offer ---
+
+    /// <summary>The pens on offer. Defaults to <see cref="SignaturePen.All"/>.</summary>
+    [Parameter] public IReadOnlyList<SignaturePen> Pens { get; set; } = SignaturePen.All;
+
+    /// <summary>The pen in use. Defaults to the first of <see cref="Pens"/>. Use with <c>@bind-Pen</c>.</summary>
+    [Parameter] public SignaturePen? Pen { get; set; }
+
+    /// <summary>Raised when the signer picks another pen. Enables <c>@bind-Pen</c>.</summary>
+    [Parameter] public EventCallback<SignaturePen> PenChanged { get; set; }
+
+    /// <summary>The thicknesses on offer. Defaults to <see cref="SignatureThickness.All"/>.</summary>
+    [Parameter] public IReadOnlyList<SignatureThickness> Thicknesses { get; set; } = SignatureThickness.All;
+
+    /// <summary>The thickness in use, in the units of <see cref="Width"/>. Defaults to <c>3</c>. Use with <c>@bind-Thickness</c>.</summary>
+    [Parameter] public double? Thickness { get; set; }
+
+    /// <summary>Raised when the signer picks another thickness. Enables <c>@bind-Thickness</c>.</summary>
+    [Parameter] public EventCallback<double> ThicknessChanged { get; set; }
+
+    /// <summary>The inks on offer. Defaults to <see cref="SignatureInk.All"/>.</summary>
+    [Parameter] public IReadOnlyList<SignatureInk> Inks { get; set; } = SignatureInk.All;
+
+    /// <summary>The ink in use, any CSS color. Defaults to the first of <see cref="Inks"/>. Use with <c>@bind-Ink</c>.</summary>
+    [Parameter] public string? Ink { get; set; }
+
+    /// <summary>Raised when the signer picks another ink; in the color picker, once the color is let go. Enables <c>@bind-Ink</c>.</summary>
+    [Parameter] public EventCallback<string> InkChanged { get; set; }
+
+    /// <summary>The fonts for a typed name. Defaults to <see cref="SignatureFont.All"/>.</summary>
+    [Parameter] public IReadOnlyList<SignatureFont> Fonts { get; set; } = SignatureFont.All;
+
+    /// <summary>The font in use. Defaults to the first of <see cref="Fonts"/>. Use with <c>@bind-Font</c>.</summary>
+    [Parameter] public SignatureFont? Font { get; set; }
+
+    /// <summary>Raised when the signer picks another font. Enables <c>@bind-Font</c>.</summary>
+    [Parameter] public EventCallback<SignatureFont> FontChanged { get; set; }
+
+    // --- what is shown ---
+
+    /// <summary>Show the switch between the ways to sign. It also goes when <see cref="Modes"/> holds only one.</summary>
+    [Parameter] public bool ShowModes { get; set; } = true;
+
+    /// <summary>Show the list of pens.</summary>
+    [Parameter] public bool ShowPens { get; set; } = true;
+
+    /// <summary>Show the list of thicknesses.</summary>
+    [Parameter] public bool ShowThickness { get; set; } = true;
+
+    /// <summary>Show the row of inks.</summary>
+    [Parameter] public bool ShowInks { get; set; } = true;
+
+    /// <summary>Let the signer choose any color from a <see cref="BzColorPicker"/>, next to the inks.</summary>
+    [Parameter] public bool ShowCustomInk { get; set; } = true;
+
+    /// <summary>Show the list of fonts.</summary>
+    [Parameter] public bool ShowFonts { get; set; } = true;
+
+    /// <summary>Show the undo and redo buttons. Ctrl+Z and Ctrl+Y work without them too.</summary>
+    [Parameter] public bool ShowUndo { get; set; } = true;
+
+    /// <summary>Show the clear button.</summary>
+    [Parameter] public bool ShowClear { get; set; } = true;
+
+    /// <summary>Show a button that saves the signature as a picture. Defaults to <see langword="false"/>.</summary>
+    [Parameter] public bool ShowDownload { get; set; }
+
+    /// <summary>Show the line to sign on.</summary>
+    [Parameter] public bool ShowGuide { get; set; } = true;
+
+    /// <summary>Show the prompt on an empty surface.</summary>
+    [Parameter] public bool ShowPlaceholder { get; set; } = true;
+
+    /// <summary>Name the buttons and inks in a tooltip, on hover and on keyboard focus. Screen readers hear the names either way.</summary>
+    [Parameter] public bool ShowTooltips { get; set; } = true;
+
+    // --- the rest ---
+
+    /// <summary>The width of the surface's own coordinate system; on screen it fills its container. Defaults to <c>600</c>.</summary>
+    [Parameter] public double Width { get; set; } = 600;
+
+    /// <summary>The height of the surface's own coordinate system. With <see cref="Width"/> it sets the proportions. Defaults to <c>240</c>.</summary>
+    [Parameter] public double Height { get; set; } = 240;
+
+    /// <summary>
+    /// Show dark ink lighter on a dark page. The stored color stays what it was. Defaults to
+    /// <see langword="true"/>; turn it off when the surface is white in the dark mode as well.
+    /// </summary>
+    [Parameter] public bool AdaptInk { get; set; } = true;
+
+    /// <summary>The largest picture taken, in bytes. Defaults to 2 MB.</summary>
+    [Parameter] public long MaxUploadSize { get; set; } = 2 * 1024 * 1024;
+
+    /// <summary>The name of the downloaded file, without its extension. Defaults to <c>"signature"</c>.</summary>
+    [Parameter] public string DownloadFileName { get; set; } = "signature";
+
+    /// <summary>The format, size and background of the downloaded picture. Defaults to a transparent PNG.</summary>
+    [Parameter] public SignatureImageOptions? DownloadOptions { get; set; }
+
+    /// <summary>Show the signature and take none.</summary>
+    [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>Disables every control and leaves the signature out of a form post.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The control's texts, for another language.</summary>
+    [Parameter] public SignatureLabels Labels { get; set; } = SignatureLabels.English;
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The parts, in a layout of your own. Unset, the control lays itself out.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the root element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private readonly ControllableState<SignatureValue?> _value = new();
+    private readonly ControllableState<SignatureMode?> _mode = new();
+    private readonly ControllableState<SignaturePen?> _pen = new();
+    private readonly ControllableState<double?> _thickness = new();
+    private readonly ControllableState<string?> _ink = new();
+    private readonly ControllableState<SignatureFont?> _font = new();
+
+    // What this component last put out: any other value came from the page, and the history and the
+    // drafts belong to a signature that is gone.
+    private SignatureValue? _own;
+    private bool _started;
+    private readonly List<SignatureValue?> _past = [];
+    private readonly List<SignatureValue?> _future = [];
+    private readonly Dictionary<SignatureMode, SignatureValue?> _drafts = [];
+    private BaseSignaturePad? _pad;
+
+    internal SignatureValue? CurrentValue => _value.Value;
+
+    internal SignatureMode CurrentMode =>
+        ReadOnly && CurrentValue is not null
+            ? CurrentValue.Mode
+            : _mode.Value ?? (Modes.Count > 0 ? Modes[0] : SignatureMode.Draw);
+
+    internal SignaturePen CurrentPen => _pen.Value ?? (Pens.Count > 0 ? Pens[0] : SignaturePen.Fountain);
+
+    internal double CurrentThickness =>
+        _thickness.Value ?? (Thicknesses.Count == 0 || Thicknesses.Any(item => item.Width == 3) ? 3 : Thicknesses[0].Width);
+
+    internal string CurrentInk => _ink.Value ?? (Inks.Count > 0 ? Inks[0].Color : SignatureInk.Black.Color);
+
+    internal SignatureFont CurrentFont => _font.Value ?? (Fonts.Count > 0 ? Fonts[0] : SignatureFont.Script);
+
+    internal bool CanUndo => Editable && CurrentMode == SignatureMode.Draw && _past.Count > 0;
+
+    internal bool CanRedo => Editable && CurrentMode == SignatureMode.Draw && _future.Count > 0;
+
+    internal bool Editable => !ReadOnly && !Disabled;
+
+    internal string? UploadError { get; set; }
+
+    private bool HasHeader =>
+        ShowDownload || (!ReadOnly && ((ShowModes && Modes.Count > 1) || ShowClear || (ShowUndo && CurrentMode == SignatureMode.Draw)));
+
+    private bool HasInks => (ShowInks && Inks.Count > 1) || ShowCustomInk;
+
+    private bool HasFooter => !ReadOnly && CurrentMode switch
+    {
+        SignatureMode.Draw => HasInks || (ShowPens && Pens.Count > 1) || (ShowThickness && Thicknesses.Count > 1),
+        SignatureMode.Type => HasInks || (ShowFonts && Fonts.Count > 1),
+        _ => false,
+    };
+
+    protected override void OnParametersSet()
+    {
+        _value.Sync(ControllableState.IsControlled(Value is not null, ValueChanged.HasDelegate, DefaultValue is not null), Value, DefaultValue);
+        _mode.Sync(Mode is not null, Mode, null);
+        _pen.Sync(Pen is not null, Pen, null);
+        _thickness.Sync(Thickness is not null, Thickness, null);
+        _ink.Sync(Ink is not null, Ink, null);
+        _font.Sync(Font is not null, Font, null);
+
+        if (_started && ReferenceEquals(_own, CurrentValue)) return;
+        _started = true;
+        _own = CurrentValue;
+        _past.Clear();
+        _future.Clear();
+        _drafts.Clear();
+        // A signature that comes in opens in the way it was made.
+        if (CurrentValue is { } given) _ = _mode.SetAsync(given.Mode, default);
+    }
+
+    private async Task PutAsync(SignatureValue? next)
+    {
+        _own = next;
+        await _value.SetAsync(next, ValueChanged);
+        StateHasChanged();
+    }
+
+    // A step that undo can take back.
+    private Task StepAsync(SignatureValue? next)
+    {
+        _past.Add(CurrentValue);
+        _future.Clear();
+        return PutAsync(next);
+    }
+
+    internal Task AddStrokeAsync(SignatureStroke stroke)
+    {
+        if (!Editable || CurrentMode != SignatureMode.Draw) return Task.CompletedTask;
+        var drawn = CurrentValue is { Mode: SignatureMode.Draw } value
+            ? value with { Strokes = [.. value.Strokes, stroke] }
+            : new SignatureValue { Mode = SignatureMode.Draw, Width = Width, Height = Height, Strokes = [stroke] };
+        return StepAsync(drawn);
+    }
+
+    internal Task SetTextAsync(string? text)
+    {
+        if (!Editable) return Task.CompletedTask;
+        return PutAsync(string.IsNullOrWhiteSpace(text)
+            ? null
+            : new SignatureValue
+            {
+                Mode = SignatureMode.Type,
+                Width = Width,
+                Height = Height,
+                Text = text,
+                FontFamily = CurrentFont.Family,
+                FontWeight = CurrentFont.Weight,
+                Color = CurrentInk,
+                // A first guess; the pad measures the name and corrects it.
+                FontSize = CurrentValue is { Mode: SignatureMode.Type } typed ? typed.FontSize : Height * 0.3,
+            });
+    }
+
+    internal Task FitTextAsync(double size) =>
+        CurrentValue is { Mode: SignatureMode.Type } typed && Editable ? PutAsync(typed with { FontSize = size }) : Task.CompletedTask;
+
+    internal Task SetImageAsync(string dataUrl) =>
+        PutAsync(new SignatureValue { Mode = SignatureMode.Upload, Width = Width, Height = Height, Image = dataUrl });
+
+    internal async Task SetModeAsync(SignatureMode mode)
+    {
+        if (!Editable || mode == CurrentMode) return;
+        // Each way keeps what was made with it, so a look at the other tab loses nothing.
+        _drafts[CurrentMode] = CurrentValue;
+        UploadError = null;
+        _past.Clear();
+        _future.Clear();
+        await _mode.SetAsync(mode, EventCallback.Factory.Create<SignatureMode?>(this, next => ModeChanged.InvokeAsync(next!.Value)));
+        await PutAsync(_drafts.GetValueOrDefault(mode));
+    }
+
+    internal async Task SetPenAsync(SignaturePen pen)
+    {
+        await _pen.SetAsync(pen, EventCallback.Factory.Create<SignaturePen?>(this, next => PenChanged.InvokeAsync(next!)));
+        StateHasChanged();
+    }
+
+    internal async Task SetThicknessAsync(double thickness)
+    {
+        await _thickness.SetAsync(thickness, EventCallback.Factory.Create<double?>(this, next => ThicknessChanged.InvokeAsync(next!.Value)));
+        StateHasChanged();
+    }
+
+    internal async Task SetInkAsync(string ink)
+    {
+        await _ink.SetAsync(ink, EventCallback.Factory.Create<string?>(this, next => InkChanged.InvokeAsync(next!)));
+        // A typed name is one piece and changes at once; drawn lines keep the ink they were drawn in.
+        if (CurrentValue is { Mode: SignatureMode.Type } typed && Editable) await PutAsync(typed with { Color = ink });
+        else StateHasChanged();
+    }
+
+    internal async Task SetFontAsync(SignatureFont font)
+    {
+        await _font.SetAsync(font, EventCallback.Factory.Create<SignatureFont?>(this, next => FontChanged.InvokeAsync(next!)));
+        if (CurrentValue is { Mode: SignatureMode.Type } typed && Editable)
+            await PutAsync(typed with { FontFamily = font.Family, FontWeight = font.Weight });
+        else
+            StateHasChanged();
+    }
+
+    /// <summary>Takes the last stroke, or the last clear, back.</summary>
+    public Task UndoAsync() => CanUndo ? TravelAsync(_past, _future) : Task.CompletedTask;
+
+    /// <summary>Puts back what <see cref="UndoAsync"/> took.</summary>
+    public Task RedoAsync() => CanRedo ? TravelAsync(_future, _past) : Task.CompletedTask;
+
+    private Task TravelAsync(List<SignatureValue?> from, List<SignatureValue?> to)
+    {
+        var next = from[^1];
+        from.RemoveAt(from.Count - 1);
+        to.Add(CurrentValue);
+        return PutAsync(next);
+    }
+
+    /// <summary>Removes the signature. A drawn one comes back with <see cref="UndoAsync"/>.</summary>
+    public Task ClearAsync()
+    {
+        UploadError = null;
+        if (CurrentValue is null) return Task.CompletedTask;
+        return CurrentMode == SignatureMode.Draw ? StepAsync(null) : PutAsync(null);
+    }
+
+    /// <summary>The signature as the bytes of a PNG, JPEG, WebP or SVG file. Empty when there is none.</summary>
+    public Task<byte[]> ToImageAsync(SignatureImageOptions? options = null) =>
+        _pad?.ToImageAsync(options) ?? Task.FromResult<byte[]>([]);
+
+    /// <summary>Saves the signature to the visitor's downloads, by <see cref="DownloadFileName"/> and <see cref="DownloadOptions"/>.</summary>
+    public Task DownloadAsync() => _pad?.DownloadAsync(DownloadFileName, DownloadOptions) ?? Task.CompletedTask;
+
+    internal void RegisterPad(BaseSignaturePad pad) => _pad = pad;
+
+    // Letters typed into the name field have an undo of their own, and it is not this one.
+    private Task HandleKeyAsync(KeyboardEventArgs e)
+    {
+        if (!(e.CtrlKey || e.MetaKey) || e.AltKey || CurrentMode != SignatureMode.Draw) return Task.CompletedTask;
+        return e.Key.ToLowerInvariant() switch
+        {
+            "z" => e.ShiftKey ? RedoAsync() : UndoAsync(),
+            "y" => RedoAsync(),
+            _ => Task.CompletedTask,
+        };
+    }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder(this)
+            .Data("slot", "signature")
+            .Data("mode", CurrentMode.ToString().ToLowerInvariant())
+            .Set("role", "group")
+            .Aria("label", Labels.Signature);
+        if (Disabled) props.Data("disabled", "");
+        if (ReadOnly) props.Data("readonly", "");
+        if (Editable) props.On("onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyAsync));
+        return props.Merge(Attributes, Tw.Merge("bz-signature group/signature flex w-full flex-col gap-3 text-foreground", Class));
+    }
+}

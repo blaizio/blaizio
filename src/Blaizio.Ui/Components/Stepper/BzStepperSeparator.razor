@@ -1,0 +1,39 @@
+@namespace Blaizio.Ui
+@*
+    The line from a step to the next one. It fills with the primary color once the step is passed.
+    The last step draws none, so it can stay in a loop.
+*@
+
+@if (Item is not { IsLast: true })
+{
+    <span aria-hidden="true" class="@Tw.Merge(BaseClasses, Class)" @attributes="ForwardedAttributes()">
+        <span class="@FillClasses"></span>
+    </span>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private StepperItemContext? Item { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-separator").Merge(Attributes);
+
+    private const string BaseClasses =
+        "absolute overflow-hidden rounded-full bg-border " +
+        "group-data-horizontal/stepper-item:top-[calc(var(--bz-stepper-indicator)/2-1px)] group-data-horizontal/stepper-item:h-0.5 " +
+        "group-data-horizontal/stepper-item:start-[calc(50%+var(--bz-stepper-indicator)/2+0.5rem)] " +
+        "group-data-horizontal/stepper-item:w-[calc(100%-var(--bz-stepper-indicator)-1rem)] " +
+        "group-data-vertical/stepper-item:start-[calc(var(--bz-stepper-indicator)/2-1px)] group-data-vertical/stepper-item:w-0.5 " +
+        "group-data-vertical/stepper-item:top-[calc(var(--bz-stepper-indicator)+0.375rem)] group-data-vertical/stepper-item:bottom-1.5";
+
+    private const string FillClasses =
+        "absolute inset-0 bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none " +
+        "group-data-horizontal/stepper-item:origin-left rtl:group-data-horizontal/stepper-item:origin-right " +
+        "group-data-horizontal/stepper-item:scale-x-0 group-data-passed/stepper-item:scale-100 " +
+        "group-data-vertical/stepper-item:origin-top group-data-vertical/stepper-item:scale-y-0";
+}

@@ -1,0 +1,24 @@
+<div class="w-full max-w-xl space-y-4">
+    <BzSignature @ref="_pad" @bind-Value="_signature" Modes="[SignatureMode.Draw, SignatureMode.Type]" />
+    <div class="flex flex-wrap items-center gap-2">
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@(_signature is null)" OnClick="@SaveSvg">As SVG</BzButton>
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Disabled="@(_signature is null)" OnClick="@SavePngAsync">As PNG</BzButton>
+        <span role="status" class="text-sm text-muted-foreground">@_result</span>
+    </div>
+</div>
+
+@code {
+    private BzSignature? _pad;
+    private SignatureValue? _signature;
+    private string? _result;
+
+    // Made in C#: the same call works in an API or a background job, from the stored value.
+    private void SaveSvg() => _result = $"SVG, {_signature!.ToSvg().Length:N0} characters";
+
+    // Made in the browser, which has the fonts.
+    private async Task SavePngAsync()
+    {
+        var png = await _pad!.ToImageAsync(new SignatureImageOptions { Scale = 4, Background = "white" });
+        _result = $"PNG, {png.Length:N0} bytes";
+    }
+}

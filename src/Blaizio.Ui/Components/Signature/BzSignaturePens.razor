@@ -1,0 +1,57 @@
+@namespace Blaizio.Ui
+@*
+    The list of pens, from the signature's Pens, each beside its icon. A pen without an Icon of its
+    own gets the one that fits its line. Renders in the drawing mode only.
+*@
+
+@if (Signature is { ReadOnly: false, CurrentMode: SignatureMode.Draw } root)
+{
+    <BzSelect Value="@root.CurrentPen.Name" ValueChanged="@Pick" Disabled="@root.Disabled">
+        <BzSelectTrigger Size="SelectTriggerSize.Sm" AriaLabel="@($"{root.Labels.Pen}: {root.CurrentPen.Name}")" Class="@Class" Attributes="ForwardedAttributes()">
+            <span class="flex min-w-0 items-center gap-2">
+                @PenIcon(root.CurrentPen)
+                <span class="truncate">@root.CurrentPen.Name</span>
+            </span>
+        </BzSelectTrigger>
+        <BzSelectContent>
+            @foreach (var pen in root.Pens)
+            {
+                <BzSelectItem @key="pen" Value="@pen.Name">@PenIcon(pen) @pen.Name</BzSelectItem>
+            }
+        </BzSelectContent>
+    </BzSelect>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private static RenderFragment PenIcon(SignaturePen pen) =>
+        @<span aria-hidden="true" data-slot="signature-pen-icon" class="flex shrink-0 [&_svg]:size-4">
+            @if (pen.Icon is not null)
+            {
+                @pen.Icon
+            }
+            else
+            {
+                <BzIcon Icon="@IconFor(pen)" />
+            }
+        </span>;
+
+    // By the line and not by the name: a built-in pen under another name keeps its icon, and a pen
+    // of the page's own gets a fitting one.
+    private static Icon IconFor(SignaturePen pen) => pen.Taper
+        ? pen.Thick >= pen.Thin * 5 ? BzGlyphs.Brush : BzGlyphs.Feather
+        : pen.Thick >= 1.5 ? BzGlyphs.Highlight : BzGlyphs.Ballpen;
+
+    private Task Pick(string? name) =>
+        Signature!.Pens.FirstOrDefault(pen => pen.Name == name) is { } picked ? Signature.SetPenAsync(picked) : Task.CompletedTask;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "signature-pens").Merge(Attributes);
+}

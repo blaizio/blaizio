@@ -1,0 +1,32 @@
+@namespace Blaizio.Ui
+@*
+    The button that opens its step. In a row the title sits under the indicator, in a column beside
+    it. Leave the trigger out, and use BzStepperLabel, for a list that only shows progress.
+*@
+
+<BaseStepperTrigger Class="@Tw.Merge(BzStepperLabel.LayoutClasses, BaseClasses, Class)"
+                     Attributes="ForwardedAttributes()"
+                     RenderAs="@RenderAs">
+    @ChildContent
+</BaseStepperTrigger>
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The indicator, the title and the description.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Render onto your own element instead of a <c>&lt;button&gt;</c>.</summary>
+    [Parameter] public RenderFragment<BzRenderProps>? RenderAs { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-trigger").Merge(Attributes);
+
+    // The ring goes on the indicator: around the whole trigger it would cut through the lines.
+    private const string BaseClasses =
+        "group/stepper-trigger cursor-pointer outline-none disabled:cursor-default";
+}

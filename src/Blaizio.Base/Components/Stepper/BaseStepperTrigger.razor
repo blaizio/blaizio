@@ -1,0 +1,45 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@implements IDisposable
+@*
+    The button that opens its step. Leave it out, and put the indicator straight into the item, for
+    a list that only shows progress.
+*@
+
+<BasePrimitive Element="button" Attributes="BuildAttributes()" ChildContent="@ChildContent" RenderAs="@RenderAs" />
+
+@code {
+    /// <summary>The indicator, the title and the description.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Render onto your own element instead of a <c>&lt;button&gt;</c>.</summary>
+    [Parameter] public RenderFragment<BzRenderProps>? RenderAs { get; set; }
+
+    [CascadingParameter] private StepperContext? Stepper { get; set; }
+    [CascadingParameter] private StepperItemContext? Item { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Stepper is null || Item is null)
+            throw new InvalidOperationException($"{nameof(BaseStepperTrigger)} must be placed inside a {nameof(BaseStepperItem)}.");
+        Stepper.Root.RegisterTrigger(this, Item.Step);
+    }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var step = Item!.Step;
+        var props = new PropBuilder(this)
+            .Set("type", "button")
+            .Set("id", Stepper!.TriggerId(step))
+            .Data("state", Item.State.ToAttribute())
+            .Data("orientation", Stepper.Orientation.ToAttribute())
+            .On("onclick", EventCallback.Factory.Create(this, () => Stepper.GoToAsync(step)));
+
+        if (step == Stepper.Value) props.Aria("current", "step");
+        if (step == Stepper.Value && Stepper.HasContent(step)) props.Aria("controls", Stepper.ContentId(step));
+        if (Item.Disabled || !Stepper.CanOpen(step)) props.Flag("disabled", true).Data("disabled", "");
+        return props.Merge(Attributes, Class, Style);
+    }
+
+    public void Dispose() => Stepper?.Root.Unregister(this);
+}

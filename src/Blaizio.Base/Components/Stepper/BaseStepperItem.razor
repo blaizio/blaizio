@@ -1,0 +1,58 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@implements IDisposable
+@*
+    One step in the list. Its state follows from the stepper's position; State overrides that for
+    what the position cannot know: a step with an error, one that is loading, or one done out of
+    order. aria-current sits on the trigger, or here for a list that only shows progress.
+*@
+
+<CascadingValue Value="@_item" IsFixed="false">
+    <BasePrimitive Element="li" Attributes="BuildAttributes()" ChildContent="@ChildContent" />
+</CascadingValue>
+
+@code {
+    /// <summary>The step's number, counted from 1.</summary>
+    [Parameter, EditorRequired] public int Step { get; set; }
+
+    /// <summary>Where the step stands, when that is not what the stepper's position says.</summary>
+    [Parameter] public StepperState? State { get; set; }
+
+    /// <summary>Disables the step's trigger.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The trigger, the separator and, in a vertical stepper, the step's content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private StepperContext? Stepper { get; set; }
+
+    private StepperItemContext _item = default!;
+
+    protected override void OnParametersSet()
+    {
+        if (Stepper is null)
+            throw new InvalidOperationException($"{nameof(BaseStepperItem)} must be placed inside a {nameof(BaseStepper)}.");
+
+        _item = new StepperItemContext(
+            Step,
+            State ?? Stepper.StateOf(Step),
+            Disabled,
+            Step == Stepper.Count,
+            Step < Stepper.Value);
+        Stepper.Root.RegisterItem(this, Step);
+    }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder()
+            .Data("state", _item.State.ToAttribute())
+            .Data("orientation", Stepper!.Orientation.ToAttribute());
+        if (_item.IsLast) props.Data("last", "");
+        if (_item.Passed) props.Data("passed", "");
+        if (Disabled || Stepper.Disabled) props.Data("disabled", "");
+        if (Step == Stepper.Value && !Stepper.HasTrigger(Step)) props.Aria("current", "step");
+        return props.Merge(Attributes, Class, Style);
+    }
+
+    public void Dispose() => Stepper?.Root.Unregister(this);
+}

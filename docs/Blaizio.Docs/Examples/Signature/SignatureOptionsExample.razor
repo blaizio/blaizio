@@ -1,0 +1,42 @@
+<div class="flex w-full flex-col gap-8 lg:flex-row">
+    <BzSignature Class="min-w-0 flex-1"
+                 ShowModes="@_on["Ways to sign"]"
+                 ShowPens="@_on["Pens"]"
+                 ShowThickness="@_on["Thickness"]"
+                 ShowInks="@_on["Inks"]"
+                 ShowCustomInk="@_on["Any other color"]"
+                 ShowFonts="@_on["Fonts"]"
+                 ShowUndo="@_on["Undo and redo"]"
+                 ShowClear="@_on["Clear"]"
+                 ShowDownload="@_on["Download"]"
+                 ShowGuide="@_on["Line to sign on"]"
+                 ShowPlaceholder="@_on["Prompt"]"
+                 ShowTooltips="@_on["Tooltips"]" />
+    <div class="grid shrink-0 grid-cols-2 content-start gap-3 lg:grid-cols-1">
+        @foreach (var name in _on.Keys.ToArray())
+        {
+            <BzLabel Class="flex items-center gap-2 font-normal">
+                <BzSwitch Checked="@_on[name]" CheckedChanged="@(on => _on[name] = on)" />
+                @name
+            </BzLabel>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly Dictionary<string, bool> _on = new()
+    {
+        ["Ways to sign"] = true,
+        ["Pens"] = true,
+        ["Thickness"] = true,
+        ["Inks"] = true,
+        ["Any other color"] = true,
+        ["Fonts"] = true,
+        ["Undo and redo"] = true,
+        ["Clear"] = true,
+        ["Download"] = false,
+        ["Line to sign on"] = true,
+        ["Prompt"] = true,
+        ["Tooltips"] = true,
+    };
+}

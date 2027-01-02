@@ -1,0 +1,52 @@
+@namespace Blaizio.Ui
+@* One stop of a BzTour: what to point at and what to say. Steps run in the order they are written. *@
+
+<BaseTourStep Target="@Target"
+               Title="@Title"
+               Description="@Description"
+               Side="@Side"
+               Align="@Align"
+               SideOffset="@SideOffset"
+               Padding="@Padding"
+               Interactive="@Interactive"
+               OnShow="@OnShow"
+               ChildContent="@ChildContent" />
+
+@code {
+    /// <summary>
+    /// What to point at: a CSS selector, <c>"#new-project"</c> or <c>"[data-tour=search]"</c>. The
+    /// first visible match is used. Leave it out for a card in the middle of the screen. A step
+    /// whose target is not on the page is passed over.
+    /// </summary>
+    [Parameter] public string? Target { get; set; }
+
+    /// <summary>The step's heading. It names the card for screen readers.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>The step's text.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Preferred side of the target. Flips to stay in view. Defaults to <see cref="Blaizio.Side.Bottom"/>.</summary>
+    [Parameter] public Side Side { get; set; } = Side.Bottom;
+
+    /// <summary>Alignment along the target's edge. Defaults to <see cref="Blaizio.Align.Center"/>.</summary>
+    [Parameter] public Align Align { get; set; } = Align.Center;
+
+    /// <summary>Gap in pixels between the light around the target and the card. Defaults to <c>8</c>.</summary>
+    [Parameter] public double SideOffset { get; set; } = 8;
+
+    /// <summary>Space in pixels between the target and the edge of the light around it. Defaults to <c>6</c>.</summary>
+    [Parameter] public double Padding { get; set; } = 6;
+
+    /// <summary>Let the visitor press and type in the target while the step shows. Defaults to <see langword="false"/>.</summary>
+    [Parameter] public bool Interactive { get; set; }
+
+    /// <summary>
+    /// Raised before the step shows, whichever way it is reached. Open the panel or the tab its
+    /// target is in here: the tour waits for the handler, then for the target to appear.
+    /// </summary>
+    [Parameter] public EventCallback OnShow { get; set; }
+
+    /// <summary>More content for the card, under the text: a picture, a list, a link.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

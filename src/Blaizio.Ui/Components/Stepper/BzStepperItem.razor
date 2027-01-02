@@ -1,0 +1,40 @@
+@namespace Blaizio.Ui
+@*
+    One step in the list. It is done, current or upcoming by the stepper's position; set State for a
+    step with an error, one that is loading, or one done out of order.
+*@
+
+<BaseStepperItem Step="@Step"
+                  State="@State"
+                  Disabled="@Disabled"
+                  Class="@Tw.Merge(BaseClasses, Class)"
+                  Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseStepperItem>
+
+@code {
+    /// <summary>The step's number, counted from 1.</summary>
+    [Parameter, EditorRequired] public int Step { get; set; }
+
+    /// <summary>Where the step stands, when that is not what the stepper's position says.</summary>
+    [Parameter] public StepperState? State { get; set; }
+
+    /// <summary>Disables the step's trigger.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The trigger, the separator and, in a vertical stepper, the step's content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-item").Merge(Attributes);
+
+    private const string BaseClasses =
+        "group/stepper-item relative min-w-0 data-horizontal:flex data-horizontal:flex-1 data-horizontal:flex-col " +
+        "data-horizontal:items-center data-vertical:not-data-last:pb-8";
+}

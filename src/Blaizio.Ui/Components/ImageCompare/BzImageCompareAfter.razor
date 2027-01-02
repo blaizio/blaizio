@@ -1,0 +1,35 @@
+@namespace Blaizio.Ui
+@*
+    The image at the end of a BzImageCompare. It lies over the first one and is cut back to the
+    divider, so a label inside it is wiped away together with the image.
+*@
+
+<BaseImageCompareItem Side="ImageCompareSide.After"
+                       Class="@Tw.Merge(BaseClasses, ClipClasses, Class)"
+                       Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseImageCompareItem>
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The image, and an optional <see cref="BzImageCompareLabel"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "image-compare-after").Merge(Attributes);
+
+    private const string BaseClasses =
+        "absolute inset-0 overflow-hidden rounded-[inherit] [&>img]:block [&>img]:size-full [&>img]:object-cover";
+
+    // clip-path has no logical sides, so right-to-left says its own. --bz-image-compare-clip is what
+    // the script cuts with while the divider moves, and unset at rest.
+    private const string ClipClasses =
+        "data-horizontal:[clip-path:var(--bz-image-compare-clip,inset(0_0_0_var(--bz-image-compare-position)))] " +
+        "data-horizontal:rtl:[clip-path:var(--bz-image-compare-clip,inset(0_var(--bz-image-compare-position)_0_0))] " +
+        "data-vertical:[clip-path:var(--bz-image-compare-clip,inset(var(--bz-image-compare-position)_0_0_0))]";
+}

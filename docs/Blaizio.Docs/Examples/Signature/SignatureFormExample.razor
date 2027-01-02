@@ -1,0 +1,36 @@
+@using System.ComponentModel.DataAnnotations
+@inject IToastService Toasts
+
+<BzCard Class="w-full max-w-lg">
+    <EditForm Model="_model" OnValidSubmit="@Accept" class="flex flex-col gap-6">
+        <DataAnnotationsValidator />
+        <BzCardHeader>
+            <BzCardTitle>Rental agreement</BzCardTitle>
+            <BzCardDescription>Sign to accept the terms of the lease.</BzCardDescription>
+        </BzCardHeader>
+        <BzCardContent>
+            <BzField Name="@nameof(Agreement.Signature)">
+                <BzFieldTitle>Signature</BzFieldTitle>
+                <BzFieldControl Context="control">
+                    <BzSignature @bind-Value="_model.Signature" @attributes="control" ShowPens="false" ShowThickness="false" ShowCustomInk="false" />
+                </BzFieldControl>
+                <BzFieldError />
+            </BzField>
+        </BzCardContent>
+        <BzCardFooter>
+            <BzButton Type="ButtonType.Submit" Class="w-full">Accept and sign</BzButton>
+        </BzCardFooter>
+    </EditForm>
+</BzCard>
+
+@code {
+    private readonly Agreement _model = new();
+
+    private void Accept() => Toasts.Success("Agreement signed");
+
+    private sealed class Agreement
+    {
+        [Required(ErrorMessage = "Sign the agreement to continue.")]
+        public SignatureValue? Signature { get; set; }
+    }
+}

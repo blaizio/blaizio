@@ -1,0 +1,45 @@
+@namespace Blaizio.Ui
+@using System.Globalization
+@*
+    The list of thicknesses, from the signature's Thicknesses, each beside a line that thick.
+    Renders in the drawing mode only.
+*@
+
+@if (Signature is { ReadOnly: false, CurrentMode: SignatureMode.Draw } root)
+{
+    <BzSelect Value="@Key(root.CurrentThickness)" ValueChanged="@Pick" Disabled="@root.Disabled">
+        <BzSelectTrigger Size="SelectTriggerSize.Sm" AriaLabel="@($"{root.Labels.Thickness}: {CurrentName}")" Class="@Class" Attributes="ForwardedAttributes()">
+            @Line(root.CurrentThickness)
+        </BzSelectTrigger>
+        <BzSelectContent>
+            @foreach (var item in root.Thicknesses)
+            {
+                <BzSelectItem @key="item" Value="@Key(item.Width)">@Line(item.Width) @item.Name</BzSelectItem>
+            }
+        </BzSelectContent>
+    </BzSelect>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private string CurrentName =>
+        Signature!.Thicknesses.FirstOrDefault(item => item.Width == Signature.CurrentThickness)?.Name ?? Key(Signature.CurrentThickness);
+
+    private static string Key(double width) => width.ToString(CultureInfo.InvariantCulture);
+
+    private static RenderFragment Line(double width) =>
+        @<span aria-hidden="true" class="w-8 shrink-0 rounded-full bg-current" style="height:@(Key(width))px"></span>;
+
+    private Task Pick(string? width) =>
+        double.TryParse(width, CultureInfo.InvariantCulture, out var picked) ? Signature!.SetThicknessAsync(picked) : Task.CompletedTask;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "signature-thickness").Merge(Attributes);
+}

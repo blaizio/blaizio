@@ -1,0 +1,50 @@
+@namespace Blaizio.Ui
+@* Saves the signature as a picture, by the signature's DownloadOptions. *@
+
+@if (Signature is { } root)
+{
+    <BzSignatureTooltip Text="@(ChildContent is null ? root.Labels.Download : null)" Attributes="ForwardedAttributes()" Context="button">
+        <BzButton Variant="@Variant"
+                  Size="@Size"
+                  Type="ButtonType.Button"
+                  Disabled="@(!(root.CurrentValue is not null && !root.Disabled))"
+                  OnClick="@root.DownloadAsync"
+                  Class="@Class"
+                  Attributes="button">
+            @if (ChildContent is not null)
+            {
+                @ChildContent
+            }
+            else
+            {
+                <BzIcon Icon="@BzGlyphs.Download" />
+            }
+        </BzButton>
+    </BzSignatureTooltip>
+}
+
+@code {
+    /// <summary>The button's variant. Defaults to <see cref="ButtonVariant.Ghost"/>.</summary>
+    [Parameter] public ButtonVariant Variant { get; set; } = ButtonVariant.Ghost;
+
+    /// <summary>The button's size. Defaults to <see cref="ButtonSize.IconSm"/>.</summary>
+    [Parameter] public ButtonSize Size { get; set; } = ButtonSize.IconSm;
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Your own content, in place of the icon.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes()
+    {
+        var props = new PropBuilder().Data("slot", "signature-download");
+        if (ChildContent is null) props.Aria("label", Signature!.Labels.Download);
+        return props.Merge(Attributes);
+    }
+}

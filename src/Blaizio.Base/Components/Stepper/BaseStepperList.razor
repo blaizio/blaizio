@@ -1,0 +1,23 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@* The list of steps: an ordered list, so a screen reader counts them. *@
+
+<BasePrimitive Element="ol" Attributes="BuildAttributes()" ChildContent="@ChildContent" />
+
+@code {
+    /// <summary>Accessible name of the list. Defaults to <c>"Progress"</c>.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Progress";
+
+    /// <summary>The steps.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private StepperContext? Stepper { get; set; }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes() =>
+        new PropBuilder()
+            // A list without bullets loses its role in one browser's accessibility tree.
+            .Set("role", "list")
+            .Aria("label", AriaLabel)
+            .Data("orientation", (Stepper?.Orientation ?? Orientation.Horizontal).ToAttribute())
+            .Merge(Attributes, Class, Style);
+}

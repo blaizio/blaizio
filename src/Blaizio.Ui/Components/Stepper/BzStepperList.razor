@@ -1,0 +1,32 @@
+@namespace Blaizio.Ui
+@* The ordered list of steps: a row, or a column when the stepper is vertical. *@
+
+<BaseStepperList AriaLabel="@AriaLabel" Class="@Tw.Merge(BaseClasses, Class)" Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseStepperList>
+
+@code {
+    /// <summary>Accessible name of the list. Defaults to <c>"Progress"</c>.</summary>
+    [Parameter] public string AriaLabel { get; set; } = "Progress";
+
+    /// <summary>
+    /// Extra classes, merged over the defaults. The indicator's size is the custom property
+    /// <c>--bz-stepper-indicator</c>, which the lines between the steps follow.
+    /// </summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The steps.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-list").Merge(Attributes);
+
+    // The list is a container: a row of steps drops its descriptions when IT gets narrow, in a
+    // side panel as much as on a phone.
+    private const string BaseClasses =
+        "bz-stepper-list group/stepper-list @container/stepper-list flex w-full list-none [--bz-stepper-indicator:2rem] " +
+        "data-vertical:flex-col";
+}

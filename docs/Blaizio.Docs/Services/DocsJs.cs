@@ -117,10 +117,10 @@ public interface IDocsJs : IAsyncDisposable
     ValueTask FocusVisibleAsync(ElementReference element, string? selector = null);
 
     /// <summary>
-    /// Drive the landing wipe from its range input in JS (CSS variables on the input's parent),
-    /// so dragging never round-trips to .NET. Dispose the returned handle on teardown.
+    /// Where the divider of the image compare inside <paramref name="host"/> is drawn, in percent from
+    /// its start edge. <see langword="null"/> when there is none on screen.
     /// </summary>
-    ValueTask<IJSObjectReference> WipeStartAsync(ElementReference input);
+    ValueTask<double?> CompareLineAsync(ElementReference host);
 
     /// <summary>Whether a CSS media query matches right now.</summary>
     ValueTask<bool> MatchMediaAsync(string query);
@@ -273,8 +273,8 @@ internal sealed class DocsJs(IJSRuntime js) : IDocsJs
     public async ValueTask ScrollIntoViewAsync(ElementReference element) =>
         await (await _module.Value).InvokeVoidAsync("scrollIntoView", element);
 
-    public async ValueTask<IJSObjectReference> WipeStartAsync(ElementReference input) =>
-        await (await _module.Value).InvokeAsync<IJSObjectReference>("wipeStart", input);
+    public async ValueTask<double?> CompareLineAsync(ElementReference host) =>
+        await (await _module.Value).InvokeAsync<double?>("compareLine", host);
 
     public async ValueTask<IJSObjectReference> RevealStartAsync(ElementReference root) =>
         await (await _module.Value).InvokeAsync<IJSObjectReference>("revealStart", root);

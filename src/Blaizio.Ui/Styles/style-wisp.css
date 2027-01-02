@@ -657,7 +657,7 @@
   }
 
   .bz-slider-thumb {
-    @apply ring-black/10 not-dark:bg-clip-padding ring-1 size-4 rounded-2xl bg-white shadow-md transition-[color,box-shadow] duration-200 hover:ring-4 hover:ring-ring/30 focus-visible:ring-4 focus-visible:ring-ring/30;
+    @apply ring-black/10 not-dark:bg-clip-padding ring-1 size-4 rounded-2xl bg-white shadow-md transition-[color,box-shadow] duration-200 hover:ring-4 hover:ring-ring/30 [&:focus-visible:where(:not([data-pointer-focus]))]:ring-4 [&:focus-visible:where(:not([data-pointer-focus]))]:ring-ring/30;
   }
 
   /* MARK: Switch */
@@ -914,5 +914,21 @@
 
   .bz-trace-collapsible-trigger {
     @apply rounded-lg focus-visible:ring-ring/30;
+  }
+
+  /* MARK: Image Compare, Signature, Tour, Stepper */
+  .bz-image-compare,
+  .bz-signature-pad,
+  .bz-tour-light {
+    @apply rounded-xl;
+  }
+
+  .bz-image-compare-label {
+    @apply rounded-full;
+  }
+
+  .bz-image-compare-knob,
+  .bz-stepper-indicator {
+    @apply rounded-full;
   }
 }

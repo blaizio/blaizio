@@ -57,6 +57,7 @@ public class TrimSafetyTests
         { typeof(DismissableLayerOptions), ["anchorSelector", "dismissOnEscape", "dismissOnOutsidePress", "dismissOnScroll"] },
         { typeof(MenuOptions), ["initialFocus", "typeaheadTimeout", "loop", "isSubmenu", "triggerSelector"] },
         { typeof(FocusScopeOptions), ["loop", "trapped", "hasOpenAutoFocus", "hasCloseAutoFocus", "passive"] },
+        { typeof(TourStepOptions), ["step", "target", "side", "align", "sideOffset", "padding", "interactive", "keyboard"] },
         { typeof(RovingFocusOptions), ["orientation", "dir", "loop", "selectOnFocus"] },
         { typeof(CarouselOptions), ["horizontal", "loop", "autoplayMs"] },
         { typeof(ComboboxListOptions), ["inputId", "loop", "autoHighlight"] },

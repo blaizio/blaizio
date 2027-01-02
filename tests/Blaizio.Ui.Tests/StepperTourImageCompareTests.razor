@@ -1,0 +1,136 @@
+@using Blaizio
+@using Blaizio.Ui
+@using Bunit
+@using Microsoft.Extensions.DependencyInjection
+@using Xunit
+@inherits BunitContext
+
+@code {
+    // The styled parts of BzStepper, BzTour and BzImageCompare: what they add to the headless ones.
+
+    public StepperTourImageCompareTests()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./_content/blaizio.base/dist/tour.js").Setup<bool>("waitForTarget", _ => true).SetResult(true);
+        Services.AddBlaizio();
+    }
+
+    private static RenderFragment Steps(int step, StepperState? first = null) =>
+        @<BzStepper DefaultValue="step">
+            <BzStepperList AriaLabel="Checkout">
+                <BzStepperItem Step="1" State="first">
+                    <BzStepperTrigger><BzStepperIndicator /><BzStepperTitle>Cart</BzStepperTitle></BzStepperTrigger>
+                    <BzStepperSeparator />
+                </BzStepperItem>
+                <BzStepperItem Step="2">
+                    <BzStepperTrigger><BzStepperIndicator /><BzStepperTitle>Pay</BzStepperTitle></BzStepperTrigger>
+                </BzStepperItem>
+            </BzStepperList>
+            <BzStepperPrevious />
+            <BzStepperNext><FinishContent>Place order</FinishContent></BzStepperNext>
+        </BzStepper>;
+
+    [Fact]
+    public void The_next_button_names_the_last_step()
+    {
+        var cut = Render(Steps(1));
+        Assert.Equal("Next", cut.Find("[data-slot=stepper-next]").TextContent.Trim());
+
+        cut.Find("[data-slot=stepper-next]").Click();
+
+        Assert.Equal("Place order", cut.Find("[data-slot=stepper-next]").TextContent.Trim());
+        Assert.Equal("Back", cut.Find("[data-slot=stepper-previous]").TextContent.Trim());
+    }
+
+    [Fact]
+    public void The_indicator_shows_the_state_and_says_it()
+    {
+        var done = Render(Steps(2)).FindAll("[data-slot=stepper-indicator]");
+        Assert.NotNull(done[0].QuerySelector("svg"));
+        Assert.Equal("Completed", done[0].TextContent.Trim());
+        Assert.Equal("2", done[1].TextContent.Trim());
+
+        var failed = Render(Steps(2, StepperState.Error)).FindAll("[data-slot=stepper-indicator]");
+        Assert.Equal("Needs attention", failed[0].TextContent.Trim());
+    }
+
+    private static RenderFragment Tour(bool dots = true, bool count = true, bool skip = true, RenderFragment<TourContext>? card = null) =>
+        @<BzTour DefaultOpen="true" ShowDots="dots" ShowCount="count" ShowSkip="skip" CardTemplate="card">
+            <BzTourStep Title="Search" Description="Finds anything." />
+            <BzTourStep Title="Create" />
+        </BzTour>;
+
+    [Fact]
+    public void The_card_shows_where_the_visitor_is()
+    {
+        var cut = Render(Tour());
+
+        Assert.Equal("Search", cut.Find("[data-slot=tour-title]").TextContent);
+        Assert.Equal("1 of 2", cut.Find("[data-slot=tour-count]").TextContent);
+        Assert.Equal(2, cut.FindAll("[data-slot=tour-dots] > span").Count);
+        Assert.DoesNotContain(cut.FindAll("button"), b => b.TextContent.Trim() == "Back");
+
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Next").Click();
+
+        Assert.Equal("Create", cut.Find("[data-slot=tour-title]").TextContent);
+        Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Back");
+        Assert.Contains(cut.FindAll("button"), b => b.TextContent.Trim() == "Done");
+    }
+
+    [Fact]
+    public void The_extras_of_the_card_can_go()
+    {
+        var cut = Render(Tour(dots: false, count: false, skip: false));
+
+        Assert.Empty(cut.FindAll("[data-slot=tour-dots], [data-slot=tour-count], [aria-label='Skip the tour']"));
+    }
+
+    [Fact]
+    public void A_template_replaces_the_card_and_moves_the_tour()
+    {
+        RenderFragment<TourContext> card = tour => @<button id="own" @onclick="tour.NextAsync">@tour.Current!.Title @tour.Step/@tour.Count</button>;
+        var cut = Render(Tour(card: card));
+        Assert.Equal("Search 1/2", cut.Find("#own").TextContent);
+
+        cut.Find("#own").Click();
+
+        Assert.Equal("Create 2/2", cut.Find("#own").TextContent);
+        Assert.Empty(cut.FindAll("[data-slot=tour-footer]"));
+    }
+
+    [Fact]
+    public void A_hotspot_goes_for_good_once_dismissed()
+    {
+        var dismissed = false;
+        var cut = Render(@<BzTourHotspot Title="Filters" Description="New here." DismissedChanged="value => dismissed = value"><b>Filter</b></BzTourHotspot>);
+        Assert.Equal("Tip: Filters", cut.Find("[data-slot=tour-hotspot-dot]").GetAttribute("aria-label"));
+
+        cut.Find("[data-slot=tour-hotspot-dot]").Click();
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Got it").Click();
+
+        Assert.True(dismissed);
+        Assert.Empty(cut.FindAll("[data-slot=tour-hotspot-dot]"));
+        Assert.Contains("Filter", cut.Markup);
+    }
+
+    [Fact]
+    public void A_dismissed_hotspot_shows_what_it_wraps_and_no_dot()
+    {
+        var cut = Render(@<BzTourHotspot Title="Filters" Dismissed="true"><b>Filter</b></BzTourHotspot>);
+
+        Assert.Empty(cut.FindAll("button"));
+        Assert.Contains("Filter", cut.Markup);
+    }
+
+    [Fact]
+    public void The_knob_can_be_replaced_or_left_out()
+    {
+        var own = Render(@<BzImageCompare><BzImageCompareHandle><i id="own"></i></BzImageCompareHandle></BzImageCompare>);
+        Assert.NotNull(own.Find("[data-slot=image-compare-knob] #own"));
+        Assert.Empty(own.FindAll("svg"));
+
+        var bare = Render(@<BzImageCompare><BzImageCompareHandle ShowKnob="false" /></BzImageCompare>);
+        Assert.Empty(bare.FindAll("[data-slot=image-compare-knob]"));
+        Assert.NotNull(bare.Find("[role=slider] [data-slot=image-compare-line]"));
+    }
+}

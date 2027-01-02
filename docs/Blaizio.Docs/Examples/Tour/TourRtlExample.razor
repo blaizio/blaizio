@@ -1,0 +1,21 @@
+<RtlDemo Context="t">
+    <BzDirectionProvider Dir="Direction.Rtl">
+        <div class="flex items-center gap-3">
+            <BzButton id="tour-rtl-start" Variant="ButtonVariant.Outline" OnClick="@(() => _touring = true)">@t["ابدأ الجولة", "התחלת הסיור"]</BzButton>
+            <BzButton id="tour-rtl-new">@t["مشروع جديد", "פרויקט חדש"]</BzButton>
+        </div>
+        <BzTour @bind-Open="_touring"
+                NextLabel="@(t["التالي", "הבא"])"
+                BackLabel="@(t["السابق", "הקודם"])"
+                DoneLabel="@(t["تم", "סיום"])"
+                SkipLabel="@(t["تخطي الجولة", "דילוג על הסיור"])"
+                CountText="@((step, count) => t[$"{step} من {count}", $"{step} מתוך {count}"])">
+            <BzTourStep Target="#tour-rtl-new" Title="@(t["ابدأ من هنا", "מתחילים כאן"])" Description="@(t["المشروع يجمع ملفاتك وفريقك.", "פרויקט מרכז את הקבצים ואת הצוות."])" />
+            <BzTourStep Target="#tour-rtl-start" Side="Side.Left" Title="@(t["أعد الجولة", "סיור חוזר"])" Description="@(t["يمكنك تشغيلها في أي وقت.", "אפשר להפעיל אותו בכל עת."])" />
+        </BzTour>
+    </BzDirectionProvider>
+</RtlDemo>
+
+@code {
+    private bool _touring;
+}

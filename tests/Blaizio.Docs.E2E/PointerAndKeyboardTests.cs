@@ -247,6 +247,45 @@ public sealed class PointerAndKeyboardTests(DocsServerFixture fx)
     }
 
     [E2ETheory]
+    [InlineData("slider", "slider", "slider-thumb")]
+    [InlineData("color-picker", "colorArea", "color-area-thumb")]
+    [InlineData("color-picker", "slider", "color-slider-thumb")]
+    public async Task A_handle_shows_its_focus_ring_for_a_key_and_not_for_a_press(string route, string script, string slot)
+    {
+        await using var context = await fx.NewContextAsync();
+        var page = await DocsServerFixture.OpenAsync(context, $"docs/components/{route}");
+        await ScriptLoadedAsync(page, script);
+        var thumb = page.Locator($"main [data-slot={slot}]:not([data-disabled])").First;
+        await thumb.ScrollIntoViewIfNeededAsync();
+        await page.Mouse.MoveAsync(1, 1);
+        var resting = await thumb.EvaluateAsync<string>("thumb => getComputedStyle(thumb).boxShadow");
+
+        var box = (await thumb.BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+        await page.Mouse.DownAsync();
+        await page.Mouse.UpAsync();
+        await page.Mouse.MoveAsync(1, 1); // off the thumb: some styles have a ring for hovering
+
+        await Assertions.Expect(thumb).ToBeFocusedAsync();
+        await Assertions.Expect(thumb).ToHaveCSSAsync("box-shadow", resting);
+
+        await page.Keyboard.PressAsync("Shift"); // not a key for the slider, and not yet the keyboard
+        await Assertions.Expect(thumb).ToHaveCSSAsync("box-shadow", resting);
+        await page.Keyboard.PressAsync("ArrowRight");
+        await Assertions.Expect(thumb).Not.ToHaveCSSAsync("box-shadow", resting);
+
+        // A press takes the ring away again, and a focus that comes by key has it from the start.
+        box = (await thumb.BoundingBoxAsync())!;
+        await page.Mouse.ClickAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+        await page.Mouse.MoveAsync(1, 1);
+        await Assertions.Expect(thumb).ToHaveCSSAsync("box-shadow", resting);
+        await page.Keyboard.PressAsync("Tab");
+        await page.Keyboard.PressAsync("Shift+Tab");
+        await Assertions.Expect(thumb).ToBeFocusedAsync();
+        await Assertions.Expect(thumb).Not.ToHaveCSSAsync("box-shadow", resting);
+    }
+
+    [E2ETheory]
     [InlineData("docs/components/input-date", "Day")]
     [InlineData("docs/components/input-time", "Hour")]
     public async Task Date_and_time_segments_do_not_keep_a_letter_typed_into_them(string route, string label)

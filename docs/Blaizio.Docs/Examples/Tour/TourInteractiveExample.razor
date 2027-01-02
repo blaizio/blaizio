@@ -1,0 +1,24 @@
+<div class="flex flex-wrap items-center gap-3">
+    <BzButton Variant="ButtonVariant.Outline" OnClick="@(() => _touring = true)">Try it yourself</BzButton>
+    <BzButton id="tour-star" Variant="ButtonVariant.Secondary" OnClick="@StarAsync">
+        <BzIcon Icon="@(_starred ? Tabler.Filled.Star : Tabler.Outline.Star)" />
+        @(_starred ? "Starred" : "Star")
+    </BzButton>
+</div>
+
+<BzTour @ref="_tour" @bind-Open="_touring">
+    <BzTourStep Target="#tour-star" Interactive="true" Title="Star it" Description="Press the button to go on. It works while the page around it does not." />
+    <BzTourStep Title="That is all" Description="Starred projects stay at the top of every list." />
+</BzTour>
+
+@code {
+    private BzTour? _tour;
+    private bool _touring;
+    private bool _starred;
+
+    private async Task StarAsync()
+    {
+        _starred = !_starred;
+        if (_touring && _starred) await _tour!.NextAsync();
+    }
+}

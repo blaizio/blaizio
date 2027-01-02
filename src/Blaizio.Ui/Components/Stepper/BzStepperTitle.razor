@@ -1,0 +1,25 @@
+@namespace Blaizio.Ui
+@* The name of a step. Muted while the step is still ahead. *@
+
+<span class="@Tw.Merge(BaseClasses, Class)" @attributes="ForwardedAttributes()">@ChildContent</span>
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The step's name.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper-title").Merge(Attributes);
+
+    private const string BaseClasses =
+        "max-w-full text-sm leading-snug font-medium wrap-break-word group-data-[state=upcoming]/stepper-item:text-muted-foreground " +
+        "group-data-[state=error]/stepper-item:text-destructive group-data-horizontal/stepper-item:mt-2 " +
+        "group-data-horizontal/stepper-item:@max-sm/stepper-list:text-xs " +
+        // Alone beside the indicator the title centers on it; with a description under it, it does not span.
+        "group-data-vertical/stepper-item:last:row-span-2";
+}

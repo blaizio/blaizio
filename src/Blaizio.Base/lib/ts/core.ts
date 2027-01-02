@@ -372,3 +372,35 @@ export async function focusElement(
   }
   return false;
 }
+
+const POINTER_FOCUS_ATTR = 'data-pointer-focus';
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
+
+/**
+ * Focus a handle because it was pressed, so the arrow keys go on from where the press left it. The
+ * focus ring is for the keyboard, but a browser shows :focus-visible for a focus that a script gives.
+ * data-pointer-focus marks the element until a key is pressed or the focus leaves, and the styles
+ * hold the ring back while it is there: what a native control does with a press and a key after it.
+ */
+export function focusByPointer(el: HTMLElement | null | undefined, opts?: { preventScroll?: boolean }): void {
+  if (!el) return;
+  if (!el.hasAttribute(POINTER_FOCUS_ATTR)) {
+    el.setAttribute(POINTER_FOCUS_ATTR, '');
+    const release = (): void => {
+      el.removeAttribute(POINTER_FOCUS_ATTR);
+      el.removeEventListener('keydown', onKeyDown);
+      el.removeEventListener('blur', onBlur);
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!MODIFIER_KEYS.has(event.key)) release();
+    };
+    // Leaving the window blurs the element too, but it stays the active one and gets the focus back.
+    const onBlur = (): void => {
+      if (document.activeElement !== el) release();
+    };
+    el.addEventListener('keydown', onKeyDown);
+    el.addEventListener('blur', onBlur);
+  }
+  // focusVisible: without it a browser may remember the focus as a pointer's, and show no ring for the key.
+  el.focus({ preventScroll: opts?.preventScroll ?? false, focusVisible: true } as Parameters<HTMLElement['focus']>[0]);
+}

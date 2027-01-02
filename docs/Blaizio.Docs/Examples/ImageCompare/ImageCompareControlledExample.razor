@@ -1,0 +1,17 @@
+<div class="w-full max-w-2xl space-y-4">
+    <BzImageCompare @bind-Value="_position" Class="aspect-video">
+        <BzImageCompareBefore><img src="https://picsum.photos/seed/bz-compare/960/540?grayscale" alt="The photo in black and white" /></BzImageCompareBefore>
+        <BzImageCompareAfter><img src="https://picsum.photos/seed/bz-compare/960/540" alt="The photo in color" /></BzImageCompareAfter>
+        <BzImageCompareHandle />
+    </BzImageCompare>
+    <div class="flex flex-wrap items-center gap-2">
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" OnClick="@(() => _position = 100)">Only before</BzButton>
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" OnClick="@(() => _position = 50)">Half</BzButton>
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" OnClick="@(() => _position = 0)">Only after</BzButton>
+        <span class="ms-auto text-sm text-muted-foreground tabular-nums">@(Math.Round(_position))%</span>
+    </div>
+</div>
+
+@code {
+    private double _position = 50;
+}

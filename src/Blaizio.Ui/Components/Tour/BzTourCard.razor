@@ -1,0 +1,65 @@
+@namespace Blaizio.Ui
+@*
+    What a BzTour's card holds: the step's title and text, its extra content, where the visitor is
+    in the tour, and the buttons. BzTour renders it; it is not placed by hand.
+*@
+
+@if (Tour is { Current: { } step } tour && Options is { } options)
+{
+    if (Template is not null)
+    {
+        @Template(tour)
+    }
+    else
+    {
+        @* The focus stays on the button while the step under it changes: this is what tells a screen
+           reader about the new one. *@
+        <div aria-live="polite" class="flex flex-col gap-1.5">
+            @if (!string.IsNullOrEmpty(step.Title))
+            {
+                <h2 id="@tour.TitleId" data-slot="tour-title" class="@Tw.Merge("text-base leading-snug font-semibold", options.ShowSkip ? "pe-8" : null)">@step.Title</h2>
+            }
+            @if (!string.IsNullOrEmpty(step.Description))
+            {
+                <p id="@tour.DescriptionId" data-slot="tour-description" class="text-sm text-muted-foreground">@step.Description</p>
+            }
+            @step.ChildContent
+        </div>
+        <div data-slot="tour-footer" class="mt-4 flex items-center gap-2">
+            @if (options.ShowDots && tour.Count > 1)
+            {
+                <span aria-hidden="true" data-slot="tour-dots" class="flex items-center gap-1.5">
+                    @for (var i = 1; i <= tour.Count; i++)
+                    {
+                        <span class="@(i == tour.Step ? "h-1.5 w-4 rounded-full bg-primary transition-all" : "size-1.5 rounded-full bg-muted-foreground/40 transition-all")"></span>
+                    }
+                </span>
+            }
+            @if (options.ShowCount && tour.Count > 1)
+            {
+                <span data-slot="tour-count" class="text-xs whitespace-nowrap text-muted-foreground tabular-nums">@options.Count(tour.Step, tour.Count)</span>
+            }
+            <span class="ms-auto flex items-center gap-2">
+                @if (!tour.IsFirst)
+                {
+                    <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" Type="ButtonType.Button" OnClick="@tour.PreviousAsync">@options.Back</BzButton>
+                }
+                <BzButton @key="@("next")" Size="ButtonSize.Sm" Type="ButtonType.Button" OnClick="@tour.NextAsync">@(tour.IsLast ? options.Done : options.Next)</BzButton>
+            </span>
+        </div>
+        @if (options.ShowSkip)
+        {
+            <BzButton Variant="ButtonVariant.Ghost" Size="ButtonSize.IconSm" Type="ButtonType.Button" Class="absolute end-2 top-2" aria-label="@options.Skip" OnClick="@tour.SkipAsync">
+                <BzIcon Icon="@BzGlyphs.X" />
+            </BzButton>
+        }
+    }
+}
+
+@code {
+    /// <summary>Your own content, in place of all of it.</summary>
+    [Parameter] public RenderFragment<TourContext>? Template { get; set; }
+
+    [CascadingParameter] private TourContext? Tour { get; set; }
+    [CascadingParameter] private TourCardOptions? Options { get; set; }
+}

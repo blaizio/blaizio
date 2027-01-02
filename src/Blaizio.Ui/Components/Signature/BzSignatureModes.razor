@@ -1,0 +1,43 @@
+@namespace Blaizio.Ui
+@* The switch between drawing, typing and uploading. Each way keeps what was made with it. *@
+
+@if (Signature is { ReadOnly: false } root)
+{
+    <BzToggleGroup Value="@root.CurrentMode.ToString()"
+                   ValueChanged="@Pick"
+                   Disabled="@root.Disabled"
+                   Variant="ToggleVariant.Outline"
+                   Size="ToggleSize.Sm"
+                   Spacing="0"
+                   Class="@Class"
+                   Attributes="ForwardedAttributes()">
+        @foreach (var mode in root.Modes)
+        {
+            <BzToggleGroupItem Value="@mode.ToString()" Class="px-3">
+                @(mode switch
+                {
+                    SignatureMode.Type => root.Labels.Type,
+                    SignatureMode.Upload => root.Labels.Upload,
+                    _ => root.Labels.Draw,
+                })
+            </BzToggleGroupItem>
+        }
+    </BzToggleGroup>
+}
+
+@code {
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    // Pressing the one that is on would turn it off: some way is always in use.
+    private Task Pick(string? mode) =>
+        Enum.TryParse<SignatureMode>(mode, out var next) ? Signature!.SetModeAsync(next) : Task.CompletedTask;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "signature-modes").Aria("label", Signature?.Labels.Modes).Merge(Attributes);
+}

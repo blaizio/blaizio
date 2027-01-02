@@ -1,0 +1,34 @@
+@namespace Blaizio.Ui
+@* The field a name is typed into. Renders in the typing mode only. *@
+
+@if (Signature is { ReadOnly: false, CurrentMode: SignatureMode.Type } root)
+{
+    <BzInputText Value="@(root.CurrentValue?.Text)"
+                 ValueChanged="@root.SetTextAsync"
+                 Placeholder="@root.Labels.TypePlaceholder"
+                 MaxLength="@MaxLength"
+                 Disabled="@root.Disabled"
+                 Class="@Class"
+                 Attributes="ForwardedAttributes()" />
+}
+
+@code {
+    /// <summary>The longest name taken. Defaults to <c>80</c> characters.</summary>
+    [Parameter] public int MaxLength { get; set; } = 80;
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    [CascadingParameter] private BzSignature? Signature { get; set; }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder()
+            .Data("slot", "signature-text")
+            .Set("autocomplete", "name")
+            .Set("spellcheck", "false")
+            .Aria("label", Signature?.Labels.TypeField)
+            .Merge(Attributes);
+}

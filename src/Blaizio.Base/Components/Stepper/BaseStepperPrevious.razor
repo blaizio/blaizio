@@ -1,0 +1,25 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@* Moves a BaseStepper back one step. *@
+
+<BasePrimitive Element="button" Attributes="BuildAttributes()" ChildContent="@ChildContent" RenderAs="@RenderAs" />
+
+@code {
+    /// <summary>The button's content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Render onto your own element instead of a <c>&lt;button&gt;</c>.</summary>
+    [Parameter] public RenderFragment<BzRenderProps>? RenderAs { get; set; }
+
+    [CascadingParameter] private StepperContext? Stepper { get; set; }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder(this)
+            .Set("type", "button")
+            .On("onclick", EventCallback.Factory.Create(this, () => Stepper?.PreviousAsync() ?? Task.CompletedTask));
+        if (Stepper?.CanGoBack != true) props.Flag("disabled", true).Data("disabled", "");
+        if (Stepper?.Busy == true) props.Aria("busy", true);
+        return props.Merge(Attributes, Class, Style);
+    }
+}

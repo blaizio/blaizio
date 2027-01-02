@@ -1,0 +1,51 @@
+<BzStepper @bind-Value="_step" OnValueChanging="@CheckAsync" Class="max-w-xl">
+    <BzStepperList AriaLabel="Claim a handle">
+        <BzStepperItem Step="1" State="@(_error is null ? null : StepperState.Error)">
+            <BzStepperTrigger>
+                <BzStepperIndicator />
+                <BzStepperTitle>Handle</BzStepperTitle>
+            </BzStepperTrigger>
+            <BzStepperSeparator />
+        </BzStepperItem>
+        <BzStepperItem Step="2">
+            <BzStepperTrigger>
+                <BzStepperIndicator />
+                <BzStepperTitle>Confirm</BzStepperTitle>
+            </BzStepperTrigger>
+        </BzStepperItem>
+    </BzStepperList>
+
+    <BzStepperContent Step="1" Class="space-y-2 py-8">
+        <BzLabel For="stepper-handle">Handle</BzLabel>
+        <BzInputText id="stepper-handle" @bind-Value="_handle" Placeholder="Try admin" aria-invalid="@(_error is null ? null : "true")" aria-describedby="stepper-handle-error" />
+        <p id="stepper-handle-error" role="alert" class="min-h-5 text-sm text-destructive">@_error</p>
+    </BzStepperContent>
+    <BzStepperContent Step="2" Class="py-8 text-sm">@@@_handle is free. Claim it?</BzStepperContent>
+    <BzStepperContent Step="3" Class="py-8 text-sm">@@@_handle is yours.</BzStepperContent>
+
+    <div class="flex justify-between">
+        <BzStepperPrevious />
+        <BzStepperNext />
+    </div>
+</BzStepper>
+
+@code {
+    private int _step = 1;
+    private string? _handle;
+    private string? _error;
+
+    private async Task CheckAsync(StepperChangingEvent change)
+    {
+        if (change is not { From: 1, Forward: true }) return;
+
+        // Stands in for a call to the server. The Next button shows a spinner meanwhile.
+        await Task.Delay(700);
+        _error = _handle?.Trim().ToLowerInvariant() switch
+        {
+            null or "" => "Enter a handle.",
+            "admin" => "This handle is taken.",
+            _ => null,
+        };
+        if (_error is not null) change.PreventDefault();
+    }
+}

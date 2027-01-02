@@ -1,0 +1,14 @@
+<BzButton id="tour-custom" Variant="ButtonVariant.Outline" OnClick="@(() => _touring = true)">Start</BzButton>
+
+<BzTour @bind-Open="_touring"
+        ShowDots="false"
+        CountText="@((step, count) => $"Tip {step}/{count}")"
+        Class="w-72 bg-indigo-950 text-white ring-indigo-400/40 [&_[data-slot=tour-description]]:text-indigo-200 [&_[data-slot=tour-count]]:text-indigo-200 [&_[data-slot=popover-arrow]_path]:fill-indigo-950"
+        LightClass="rounded-full outline-indigo-400 shadow-[0_0_0_200vmax_rgb(30_27_75/0.75)]">
+    <BzTourStep Target="#tour-custom" Padding="10" Title="Your colors" Description="Class dresses the card and LightClass the light." />
+    <BzTourStep Target="#tour-custom" Padding="24" Side="Side.Top" Title="Your spacing" Description="Padding is the room between the target and the edge of the light." />
+</BzTour>
+
+@code {
+    private bool _touring;
+}

@@ -1,0 +1,54 @@
+<BzStepper @bind-Value="_step" Class="max-w-2xl">
+    <BzStepperList AriaLabel="Create a workspace">
+        @foreach (var (step, title, description) in Steps)
+        {
+            <BzStepperItem Step="@step">
+                <BzStepperTrigger>
+                    <BzStepperIndicator />
+                    <BzStepperTitle>@title</BzStepperTitle>
+                    <BzStepperDescription>@description</BzStepperDescription>
+                </BzStepperTrigger>
+                <BzStepperSeparator />
+            </BzStepperItem>
+        }
+    </BzStepperList>
+
+    <BzStepperContent Step="1" Class="space-y-2 py-8">
+        <BzLabel For="stepper-name">Workspace name</BzLabel>
+        <BzInputText id="stepper-name" @bind-Value="_name" Placeholder="Acme" />
+    </BzStepperContent>
+    <BzStepperContent Step="2" Class="space-y-2 py-8">
+        <BzLabel For="stepper-invite">Invite by email</BzLabel>
+        <BzInputText id="stepper-invite" @bind-Value="_email" Type="email" Placeholder="teammate@example.com" />
+    </BzStepperContent>
+    <BzStepperContent Step="3" Class="py-8 text-sm">
+        Create <strong>@(string.IsNullOrWhiteSpace(_name) ? "Acme" : _name)</strong> on the free plan. You can change the plan at any time.
+    </BzStepperContent>
+    <BzStepperContent Step="4" Class="flex flex-col items-center gap-3 py-8 text-center text-sm">
+        <p>The workspace is ready.</p>
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" OnClick="@(() => _step = 1)">Start over</BzButton>
+    </BzStepperContent>
+
+    @if (_step <= Steps.Length)
+    {
+        <div class="flex justify-between">
+            <BzStepperPrevious />
+            <BzStepperNext>
+                <FinishContent>Create workspace</FinishContent>
+            </BzStepperNext>
+        </div>
+    }
+</BzStepper>
+
+@code {
+    private static readonly (int Step, string Title, string Description)[] Steps =
+    [
+        (1, "Workspace", "Pick a name"),
+        (2, "Team", "Invite people"),
+        (3, "Review", "Check and create"),
+    ];
+
+    private int _step = 1;
+    private string? _name;
+    private string? _email;
+}

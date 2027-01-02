@@ -1,0 +1,151 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+@using System.Globalization
+@*
+    Headless before/after comparison: two stacked images and a divider that uncovers one or the
+    other. Owns the position (0 to 100, from the start edge), controllable via
+    Value/DefaultValue/ValueChanged (use @bind-Value). ts/imageCompare.ts moves the divider in the
+    same frame as the pointer. --bz-image-compare-position on this element is where it rests; the styled
+    layer clips the images and places the handle off that property, which the handle has one of its own
+    of while it moves.
+*@
+
+<CascadingValue Value="@(new ImageCompareContext(_state.Value, Orientation, Disabled))" IsFixed="false">
+    <BasePrimitive Element="div"
+                    Attributes="BuildAttributes()"
+                    ChildContent="@ChildContent"
+                    ElementRefCaptured="@(reference => _root = reference)" />
+</CascadingValue>
+
+@code {
+    // Inert on a statically rendered page: see BzComponentBase.RequiresInteractivity.
+    protected override bool RequiresInteractivity => true;
+
+    /// <summary>How much of the first image shows, 0 to 100. Use with <c>@bind-Value</c>.</summary>
+    [Parameter] public double? Value { get; set; }
+
+    /// <summary>Where the divider starts when uncontrolled. Defaults to <c>50</c>.</summary>
+    [Parameter] public double? DefaultValue { get; set; }
+
+    /// <summary>Raised with the new position as the divider moves. Enables <c>@bind-Value</c>.</summary>
+    [Parameter] public EventCallback<double> ValueChanged { get; set; }
+
+    /// <summary>Raised once a move settles: the pointer is released, a key pressed, or a followed pointer leaves.</summary>
+    [Parameter] public EventCallback<double> OnValueCommit { get; set; }
+
+    /// <summary>The axis the divider moves along. Defaults to <see cref="Blaizio.Orientation.Horizontal"/>.</summary>
+    [Parameter] public Orientation Orientation { get; set; } = Orientation.Horizontal;
+
+    /// <summary>The divider follows a mouse or pen over the images without a press. A finger still drags it.</summary>
+    [Parameter] public bool FollowPointer { get; set; }
+
+    /// <summary>
+    /// The divider travels to where it is sent instead of jumping there, and its line bends on the
+    /// way. Presses, keys and a <see cref="Value"/> the page sets all glide; a drag follows the
+    /// pointer closely. The position reported is the one asked for, at once. Someone who asked their
+    /// system for less motion sees it jump. Defaults to <see langword="false"/>.
+    /// </summary>
+    [Parameter] public bool Glide { get; set; }
+
+    /// <summary>
+    /// Only a press on the divider moves it. What is beside it stays usable: buttons, links, text to
+    /// select. Use it to compare live content instead of pictures. Defaults to <see langword="false"/>.
+    /// </summary>
+    [Parameter] public bool HandleOnly { get; set; }
+
+    /// <summary>How far one arrow key press moves the divider, in percent. Defaults to <c>1</c>.</summary>
+    [Parameter] public double Step { get; set; } = 1;
+
+    /// <summary>Locks the divider.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The two items and the handle.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private const double Middle = 50;
+
+    private readonly ControllableState<double> _state = new();
+    private readonly JsInstance _instance = new();
+    private DotNetObjectReference<BaseImageCompare>? _selfRef;
+    private ElementReference _root;
+
+    // The position in the rendered style attribute. It stays what the first render wrote: the
+    // script owns the property from then on, and a rewritten attribute would put an old position
+    // back under a moving pointer.
+    private double? _rendered;
+
+    // The position and the style the script was last told about, or reported itself.
+    private double _known;
+    private string? _knownStyle;
+
+    protected override void OnParametersSet()
+    {
+        _state.Sync(
+            ControllableState.IsControlled(Value is not null, ValueChanged.HasDelegate, DefaultValue is not null),
+            Clamp(Value ?? Middle),
+            Clamp(DefaultValue ?? Middle));
+
+        _rendered ??= _state.Value;
+    }
+
+    private static double Clamp(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 100) : Middle;
+
+    /// <summary>ts/imageCompare.ts calls this as the divider moves, and shows the position it answers with.</summary>
+    [JSInvokable]
+    public async Task<double> OnInput(double value)
+    {
+        if (!Disabled)
+        {
+            await _state.SetAsync(Clamp(value), ValueChanged);
+            StateHasChanged(); // [JSInvokable] isn't a Blazor event, so the handle's ARIA re-renders here.
+        }
+
+        _known = _state.Value;
+        return _known;
+    }
+
+    /// <summary>ts/imageCompare.ts calls this when a move settles.</summary>
+    [JSInvokable]
+    public Task OnCommit() => Disabled ? Task.CompletedTask : OnValueCommit.InvokeAsync(_state.Value);
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder()
+            .Data("bz-image-compare", "")
+            .Data("orientation", Orientation.ToAttribute())
+            .Data("step", Step.ToString(CultureInfo.InvariantCulture))
+            .Set("dir", DirAttribute)
+            .Set("style", $"--bz-image-compare-position:{_rendered!.Value.ToString("0.###", CultureInfo.InvariantCulture)}%");
+        if (FollowPointer) props.Data("follow-pointer", "");
+        if (Glide) props.Data("glide", "");
+        if (HandleOnly) props.Data("handle-only", "");
+        if (Disabled) props.Data("disabled", "");
+        return props.Merge(Attributes, Class, Style);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _known = _state.Value;
+            _knownStyle = Style;
+            _selfRef = DotNetObjectReference.Create(this);
+            await _instance.CreateAsync(Js, "./_content/blaizio.base/dist/imageCompare.js", "createImageCompare", _root, _selfRef, _known);
+        }
+
+        // A position the page chose, or a style attribute that was written anew and took the
+        // script's property with it.
+        if (!_instance.IsCreated || (_known == _state.Value && _knownStyle == Style)) return;
+        _known = _state.Value;
+        _knownStyle = Style;
+        await _instance.InvokeVoidAsync("sync", _known);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _instance.DisposeAsync();
+        _selfRef?.Dispose();
+    }
+}

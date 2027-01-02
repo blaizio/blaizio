@@ -1,0 +1,169 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@inject IJSRuntime Js
+@*
+    Headless guided tour: a sequence of steps, each pointing at something already on the page. Owns
+    whether it is open and which step it is on (counted from 1), both controllable. Renders nothing
+    itself; BaseTourContent is the surface.
+
+    A step is entered in this order: its OnShow handler, then a short wait for its target, then the
+    move. A target that never appears passes the step over, in the direction of travel, so a tour
+    written for every user still works for one who lacks a permission or a panel.
+*@
+
+<CascadingValue Value="@_context" IsFixed="false">
+    @ChildContent
+</CascadingValue>
+
+@code {
+    // Inert on a statically rendered page: see BzComponentBase.RequiresInteractivity.
+    protected override bool RequiresInteractivity => true;
+
+    /// <summary>Whether the tour is running. Use with <c>@bind-Open</c>.</summary>
+    [Parameter] public bool? Open { get; set; }
+
+    /// <summary>Start running, when uncontrolled.</summary>
+    [Parameter] public bool DefaultOpen { get; set; }
+
+    /// <summary>Raised when the tour opens or closes. Enables <c>@bind-Open</c>.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>
+    /// The current step, counted from 1. Use with <c>@bind-Step</c>, for example to go on where the
+    /// visitor left off. Unbound, the tour opens on its first step every time.
+    /// </summary>
+    [Parameter] public int? Step { get; set; }
+
+    /// <summary>Raised with the new step. Enables <c>@bind-Step</c>.</summary>
+    [Parameter] public EventCallback<int> StepChanged { get; set; }
+
+    /// <summary>Raised when the visitor ends the tour, with the reason: finished or left early.</summary>
+    [Parameter] public EventCallback<TourCloseReason> OnClose { get; set; }
+
+    /// <summary>The steps and the surface.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private const string Module = "./_content/blaizio.base/dist/tour.js";
+
+    internal string Id { get; } = Identifier.Create("bz-tour");
+
+    private readonly ControllableState<bool> _open = new();
+    private readonly ControllableState<int?> _step = new();
+    private readonly List<BaseTourStep> _steps = [];
+    private TourContext _context = default!;
+    private bool _wasOpen;
+    private bool _moving;
+    private int _direction = 1;
+
+    private int Current => Math.Clamp(_step.Value ?? 1, 1, Math.Max(1, _steps.Count));
+
+    protected override void OnParametersSet()
+    {
+        _open.Sync(ControllableState.IsControlled(Open is not null, OpenChanged.HasDelegate, true), Open ?? false, DefaultOpen);
+        _step.Sync(Step is not null, Step, null);
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        if (_open.Value && !_wasOpen)
+        {
+            _direction = 1;
+            if (Step is null) _ = _step.SetAsync(1, default);
+        }
+        _wasOpen = _open.Value;
+        _context = new TourContext(this, _open.Value, Current, _steps.Count, _steps.ElementAtOrDefault(Current - 1));
+    }
+
+    private void Changed()
+    {
+        Refresh();
+        StateHasChanged();
+    }
+
+    internal void Register(BaseTourStep step)
+    {
+        _steps.Add(step);
+        Changed();
+    }
+
+    internal void Unregister(BaseTourStep step)
+    {
+        if (_steps.Remove(step)) Changed();
+    }
+
+    /// <summary>Start the tour.</summary>
+    public async Task StartAsync()
+    {
+        if (_open.Value) return;
+        await _open.SetAsync(true, OpenChanged);
+        Changed();
+    }
+
+    /// <summary>Go to the next step, or finish from the last one.</summary>
+    public Task NextAsync() => MoveAsync(Current + 1, 1);
+
+    /// <summary>Go back one step.</summary>
+    public Task PreviousAsync() => MoveAsync(Current - 1, -1);
+
+    /// <summary>Go to a step, counted from 1.</summary>
+    public Task GoToAsync(int step) => MoveAsync(step, step < Current ? -1 : 1);
+
+    /// <summary>End the tour. <paramref name="reason"/> is passed on to <see cref="OnClose"/>.</summary>
+    public async Task CloseAsync(TourCloseReason reason)
+    {
+        if (!_open.Value) return;
+        await _open.SetAsync(false, OpenChanged);
+        Changed();
+        await OnClose.InvokeAsync(reason);
+    }
+
+    private async Task MoveAsync(int to, int direction)
+    {
+        // A second press while a handler or a target is still on its way would skip a step.
+        if (!_open.Value || _moving || to < 1) return;
+        _moving = true;
+        try
+        {
+            _direction = direction;
+            for (; to >= 1 && to <= _steps.Count; to += direction)
+            {
+                var step = _steps[to - 1];
+                await step.OnShow.InvokeAsync();
+                if (!_open.Value) return;
+                if (step.Target is not null && !await IsOnPageAsync(step.Target)) continue;
+
+                await _step.SetAsync(to, EventCallback.Factory.Create<int?>(this, next => StepChanged.InvokeAsync(next!.Value)));
+                Changed();
+                return;
+            }
+        }
+        finally
+        {
+            _moving = false;
+        }
+
+        // Nothing left that way: past the end the tour is over, before the start it stays put.
+        if (to > _steps.Count) await CloseAsync(TourCloseReason.Finished);
+    }
+
+    // The step the tour opened on, or was set to from outside: no move entered it.
+    internal Task EnterAsync() =>
+        !_moving && _context.Current is { OnShow.HasDelegate: true } step ? step.OnShow.InvokeAsync() : Task.CompletedTask;
+
+    // The surface was told to show a step whose target is not there.
+    internal Task PassOverAsync(int step) => step == Current ? MoveAsync(step + _direction, _direction) : Task.CompletedTask;
+
+    private async Task<bool> IsOnPageAsync(string target)
+    {
+        try
+        {
+            var module = await JsModules.ImportAsync(Js, Module);
+            return await module.InvokeAsync<bool>("waitForTarget", target);
+        }
+        catch (JSDisconnectedException)
+        {
+            return false;
+        }
+    }
+}

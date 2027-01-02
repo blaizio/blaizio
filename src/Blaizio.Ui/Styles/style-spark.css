@@ -656,7 +656,7 @@
   }
 
   .bz-slider-thumb {
-    @apply border-ring ring-ring/50 relative size-3 rounded-full border bg-white transition-[color,box-shadow] after:absolute after:-inset-2 hover:ring-2 focus-visible:ring-2 active:ring-2;
+    @apply border-ring ring-ring/50 relative size-3 rounded-full border bg-white transition-[color,box-shadow] after:absolute after:-inset-2 hover:ring-2 [&:focus-visible:where(:not([data-pointer-focus]))]:ring-2 active:ring-2;
   }
 
   /* MARK: Switch */
@@ -931,5 +931,21 @@
 
   .bz-code-block-line {
     @apply -mx-3 px-3 group-data-[size=sm]/code-block:-mx-2.5 group-data-[size=sm]/code-block:px-2.5;
+  }
+
+  /* MARK: Image Compare, Signature, Tour, Stepper */
+  .bz-image-compare,
+  .bz-signature-pad,
+  .bz-tour-light {
+    @apply rounded-lg;
+  }
+
+  .bz-image-compare-label {
+    @apply rounded-full;
+  }
+
+  .bz-image-compare-knob,
+  .bz-stepper-indicator {
+    @apply rounded-full;
   }
 }

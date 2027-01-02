@@ -1,0 +1,79 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@inject IJSRuntime Js
+@implements IDisposable
+@*
+    What a step holds. Rendered while its step is the current one; KeepRendered keeps it in the page,
+    hidden, so that what was typed in it survives. Content for the number after the last step shows
+    once the stepper is finished.
+
+    A Next button inside the content goes away with it, and the keyboard focus with the button:
+    the content that takes over then takes the focus as well.
+*@
+
+@if (Active || KeepRendered)
+{
+    <BasePrimitive Element="div"
+                    Attributes="BuildAttributes()"
+                    ChildContent="@ChildContent"
+                    ElementRefCaptured="@(reference => _element = reference)" />
+}
+
+@code {
+    /// <summary>The number of the step this belongs to. One past the last step for the closing page.</summary>
+    [Parameter, EditorRequired] public int Step { get; set; }
+
+    /// <summary>Keep the content in the page while another step is open. Defaults to <see langword="false"/>.</summary>
+    [Parameter] public bool KeepRendered { get; set; }
+
+    /// <summary>The step's content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private StepperContext? Stepper { get; set; }
+
+    private ElementReference _element;
+    private bool? _wasActive;
+    private bool _opened;
+
+    private bool Active => Stepper?.Value == Step;
+
+    protected override void OnParametersSet()
+    {
+        if (Stepper is null)
+            throw new InvalidOperationException($"{nameof(BaseStepperContent)} must be placed inside a {nameof(BaseStepper)}.");
+
+        Stepper.Root.RegisterContent(this, Step);
+        // The content the page starts with opened nothing.
+        if (Active && _wasActive == false) _opened = true;
+        _wasActive = Active;
+    }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes()
+    {
+        var props = new PropBuilder()
+            .Set("role", "group")
+            .Set("id", Stepper!.ContentId(Step))
+            .Set("tabindex", "-1")
+            .Data("state", Active ? "active" : "inactive");
+        if (Stepper.HasTrigger(Step)) props.Aria("labelledby", Stepper.TriggerId(Step));
+        if (!Active) props.Flag("hidden", true);
+        return props.Merge(Attributes, Class, Style);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_opened) return;
+        _opened = false;
+        try
+        {
+            var module = await JsModules.ImportAsync(Js, "./_content/blaizio.base/dist/stepper.js");
+            await module.InvokeVoidAsync("recoverFocus", _element);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit already gone.
+        }
+    }
+
+    public void Dispose() => Stepper?.Root.Unregister(this);
+}

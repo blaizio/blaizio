@@ -367,6 +367,22 @@ public static class ApiFamilies
         typeof(global::Blaizio.Ui.BzSidebarMenuSubButton),
     ];
 
+    public static readonly Type[] Signature =
+    [
+        typeof(global::Blaizio.Ui.BzSignature),
+        typeof(global::Blaizio.Ui.BzSignaturePad),
+        typeof(global::Blaizio.Ui.BzSignatureModes),
+        typeof(global::Blaizio.Ui.BzSignatureText),
+        typeof(global::Blaizio.Ui.BzSignaturePens),
+        typeof(global::Blaizio.Ui.BzSignatureThickness),
+        typeof(global::Blaizio.Ui.BzSignatureInks),
+        typeof(global::Blaizio.Ui.BzSignatureFonts),
+        typeof(global::Blaizio.Ui.BzSignatureUndo),
+        typeof(global::Blaizio.Ui.BzSignatureRedo),
+        typeof(global::Blaizio.Ui.BzSignatureClear),
+        typeof(global::Blaizio.Ui.BzSignatureDownload),
+    ];
+
     public static readonly Type[] Skeleton = [typeof(global::Blaizio.Ui.BzSkeleton)];
 
     public static readonly Type[] Slider = [typeof(global::Blaizio.Ui.BzSlider)];
@@ -378,6 +394,22 @@ public static class ApiFamilies
     ];
 
     public static readonly Type[] Spinner = [typeof(global::Blaizio.Ui.BzSpinner)];
+
+    public static readonly Type[] Stepper =
+    [
+        typeof(global::Blaizio.Ui.BzStepper),
+        typeof(global::Blaizio.Ui.BzStepperList),
+        typeof(global::Blaizio.Ui.BzStepperItem),
+        typeof(global::Blaizio.Ui.BzStepperTrigger),
+        typeof(global::Blaizio.Ui.BzStepperLabel),
+        typeof(global::Blaizio.Ui.BzStepperIndicator),
+        typeof(global::Blaizio.Ui.BzStepperTitle),
+        typeof(global::Blaizio.Ui.BzStepperDescription),
+        typeof(global::Blaizio.Ui.BzStepperSeparator),
+        typeof(global::Blaizio.Ui.BzStepperContent),
+        typeof(global::Blaizio.Ui.BzStepperPrevious),
+        typeof(global::Blaizio.Ui.BzStepperNext),
+    ];
 
     public static readonly Type[] Switch = [typeof(global::Blaizio.Ui.BzSwitch)];
 
@@ -417,6 +449,15 @@ public static class ApiFamilies
 
     public static readonly Type[] InputDate = [typeof(global::Blaizio.Ui.BzInputDate)];
 
+    public static readonly Type[] ImageCompare =
+    [
+        typeof(global::Blaizio.Ui.BzImageCompare),
+        typeof(global::Blaizio.Ui.BzImageCompareBefore),
+        typeof(global::Blaizio.Ui.BzImageCompareAfter),
+        typeof(global::Blaizio.Ui.BzImageCompareLabel),
+        typeof(global::Blaizio.Ui.BzImageCompareHandle),
+    ];
+
     public static readonly Type[] InputColor = [typeof(global::Blaizio.Ui.BzInputColor)];
 
     public static readonly Type[] Toggle = [typeof(global::Blaizio.Ui.BzToggle)];
@@ -436,6 +477,13 @@ public static class ApiFamilies
         typeof(global::Blaizio.Ui.BzTooltipProvider), typeof(global::Blaizio.Ui.BzTooltip),
         typeof(global::Blaizio.Ui.BzTooltipTrigger), typeof(global::Blaizio.Ui.BzTooltipContent),
         typeof(global::Blaizio.Ui.BzTooltipArrow),
+    ];
+
+    public static readonly Type[] Tour =
+    [
+        typeof(global::Blaizio.Ui.BzTour),
+        typeof(global::Blaizio.Ui.BzTourStep),
+        typeof(global::Blaizio.Ui.BzTourHotspot),
     ];
 
     public static readonly Type[] Trace =

@@ -1,0 +1,73 @@
+@inject IDocsJs Js
+@*
+    The hero stage's two layers in a BzImageCompare: the unstyled twin underneath, the live dashboard
+    on top. HandleOnly leaves the dashboard usable: only the line and its knob take the pointer. A
+    component of its own, so a drag renders this and not the whole stage.
+
+    Where the line starts depends on the width, picked so that it cuts through no text (the two layers
+    set the same words in different faces, and a cut word reads as two overlapping ones): a strip
+    inside the content padding on a phone, the sidebar's edge from md, and 34% from xl, where that
+    lands past the table's title and short of its branch column. The stylesheet holds it there, through
+    a resize too, until the first move. The component has to know that place as a percentage, for the
+    keyboard and for screen readers, so it is read off the line once it is drawn.
+
+    Glide waits for the pointer or the focus to arrive: on from the start, it would show the line
+    travelling to that place.
+*@
+<div @ref="_host" class="absolute inset-0" @onpointerenter="Arm" @onfocusin="Arm">
+    <BzImageCompare Value="@_position"
+                    ValueChanged="Move"
+                    HandleOnly
+                    Glide="@_armed"
+                    Class="@($"h-full rounded-t-none! rounded-b-[calc(1.5rem-1px)]! {(_moved ? null : StartClasses)}")">
+        <BzImageCompareBefore inert aria-hidden="true">@Before</BzImageCompareBefore>
+        <BzImageCompareAfter>@After</BzImageCompareAfter>
+        <BzImageCompareHandle AriaLabel="Wipe between the unstyled Base layer and the styled components"
+                              ValueText="@(value => $"{Math.Round(value)}% unstyled")"
+                              Class="@($"{LineClasses} {(_position is <= 0 or >= 100 ? EdgeClasses : null)}")" />
+    </BzImageCompare>
+</div>
+
+@code {
+    /// <summary>The unstyled layer. Decorative: it is inert and hidden from assistive technology.</summary>
+    [Parameter] public RenderFragment? Before { get; set; }
+
+    /// <summary>The live layer.</summary>
+    [Parameter] public RenderFragment? After { get; set; }
+
+    private ElementReference _host;
+    private double _position = 34;
+    private bool _armed;
+    private bool _moved;
+
+    private void Arm() => _armed = true;
+
+    private void Move(double position)
+    {
+        _position = position;
+        _moved = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var start = await Js.CompareLineAsync(_host);
+        if (_moved || start is null) return;
+        _position = start.Value;
+        StateHasChanged();
+    }
+
+    // !: over the position the component writes on the element.
+    private const string StartClasses =
+        "[--bz-image-compare-position:0.875rem]! md:[--bz-image-compare-position:13rem]! xl:[--bz-image-compare-position:34%]!";
+
+    private const string LineClasses =
+        "[&_[data-slot=image-compare-curve]]:bg-primary [&_[data-slot=image-compare-line]]:bg-primary " +
+        "[&_[data-slot=image-compare-line]]:shadow-[0_0_28px_color-mix(in_oklab,var(--primary)_60%,transparent)] " +
+        "[&_[data-slot=image-compare-curve]]:transition-opacity [&_[data-slot=image-compare-line]]:transition-opacity";
+
+    // At 0 and 100 there is nothing left to divide: the line fades and the knob alone marks the edge.
+    private const string EdgeClasses =
+        "[&_[data-slot=image-compare-curve]]:opacity-0 [&_[data-slot=image-compare-curve]]:delay-200 " +
+        "[&_[data-slot=image-compare-line]]:opacity-0";
+}

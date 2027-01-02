@@ -1,0 +1,90 @@
+@namespace Blaizio.Ui
+@*
+    Styled stepper - a numbered sequence with one step open at a time, laid out in a row or a column.
+    The list, the content and the buttons are separate parts, so the content can sit under a
+    horizontal list or inside each step of a vertical one.
+
+        <BzStepper>
+            <BzStepperList>
+                <BzStepperItem Step="1">
+                    <BzStepperTrigger>
+                        <BzStepperIndicator />
+                        <BzStepperTitle>Contact</BzStepperTitle>
+                    </BzStepperTrigger>
+                    <BzStepperSeparator />
+                </BzStepperItem>
+            </BzStepperList>
+            <BzStepperContent Step="1">...</BzStepperContent>
+            <BzStepperPrevious />
+            <BzStepperNext />
+        </BzStepper>
+*@
+
+<BaseStepper @ref="_base"
+              Value="@Value"
+              DefaultValue="@DefaultValue"
+              ValueChanged="@ValueChanged"
+              OnValueChanging="@OnValueChanging"
+              OnComplete="@OnComplete"
+              Orientation="@Orientation"
+              Linear="@Linear"
+              Disabled="@Disabled"
+              Class="@Tw.Merge("bz-stepper group/stepper w-full", Class)"
+              Attributes="ForwardedAttributes()">
+    @ChildContent
+</BaseStepper>
+
+@code {
+    /// <summary>The current step, counted from 1; one past the last step once finished. Use with <c>@bind-Value</c>.</summary>
+    [Parameter] public int? Value { get; set; }
+
+    /// <summary>The step to start on when uncontrolled. Defaults to <c>1</c>.</summary>
+    [Parameter] public int? DefaultValue { get; set; }
+
+    /// <summary>Raised with the new step. Enables <c>@bind-Value</c>.</summary>
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    /// <summary>
+    /// Raised before leaving a step. Call <c>PreventDefault</c> to stay on it, for example when its
+    /// form is not valid. The handler may be asynchronous: the buttons wait for it.
+    /// </summary>
+    [Parameter] public EventCallback<StepperChangingEvent> OnValueChanging { get; set; }
+
+    /// <summary>Raised once the last step is completed.</summary>
+    [Parameter] public EventCallback OnComplete { get; set; }
+
+    /// <summary>Lay the steps out in a row or a column. Defaults to <see cref="Blaizio.Orientation.Horizontal"/>.</summary>
+    [Parameter] public Orientation Orientation { get; set; } = Orientation.Horizontal;
+
+    /// <summary>
+    /// A step opens only once the ones before it are done, so the list leads back and never ahead.
+    /// Defaults to <see langword="true"/>; turn it off to let every step be opened at any time.
+    /// </summary>
+    [Parameter] public bool Linear { get; set; } = true;
+
+    /// <summary>Disables every control of the stepper.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Extra classes, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The list of steps, their content and the buttons.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the root element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private BaseStepper? _base;
+
+    /// <summary>Go to the next step, or finish from the last one.</summary>
+    public Task NextAsync() => _base?.NextAsync() ?? Task.CompletedTask;
+
+    /// <summary>Go back one step.</summary>
+    public Task PreviousAsync() => _base?.PreviousAsync() ?? Task.CompletedTask;
+
+    /// <summary>Go to a step. <see cref="Linear"/> limits the list the user presses, not this call.</summary>
+    public Task GoToAsync(int step) => _base?.GoToAsync(step) ?? Task.CompletedTask;
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "stepper").Merge(Attributes);
+}

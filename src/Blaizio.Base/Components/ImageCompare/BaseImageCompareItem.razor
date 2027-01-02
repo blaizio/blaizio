@@ -1,0 +1,25 @@
+@namespace Blaizio
+@inherits BzComponentBase
+@*
+    One of the two images of a BaseImageCompare, or whatever stands in for one: a picture, a video
+    frame, a chart. Marked with its side and the root's orientation, which the styled layer clips by.
+*@
+
+<BasePrimitive Element="div" Attributes="BuildAttributes()" ChildContent="@ChildContent" />
+
+@code {
+    /// <summary>Which image this is. Defaults to <see cref="ImageCompareSide.Before"/>.</summary>
+    [Parameter] public ImageCompareSide Side { get; set; }
+
+    /// <summary>The image.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private ImageCompareContext? Compare { get; set; }
+
+    private IReadOnlyDictionary<string, object> BuildAttributes() =>
+        new PropBuilder()
+            .Data("bz-image-compare-item", "")
+            .Data("side", Side == ImageCompareSide.Before ? "before" : "after")
+            .Data("orientation", (Compare?.Orientation ?? Orientation.Horizontal).ToAttribute())
+            .Merge(Attributes, Class, Style);
+}
