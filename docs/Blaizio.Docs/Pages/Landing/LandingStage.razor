@@ -5,10 +5,10 @@
 
 @*
     The hero stage: a browser-chrome frame around the live dashboard (LandingDashboard) laid
-    over its unstyled twin (LandingDashboardBase). A native range input is the divider: drag it,
-    or focus it and use the arrow keys, to wipe between Blaizio.Base underneath and your source
-    on top. Only its thumb takes the pointer (app.css .landing-wipe), so the dashboard stays
-    clickable everywhere else.
+    over its unstyled twin (LandingDashboardBase) in a BzImageCompare (LandingCompare): drag the line,
+    or focus it and use the arrow keys, to wipe between Blaizio.Base underneath and your source on top.
+    The frame does not clip, so at either end the knob stands half past its edge (the page root's
+    overflow-x-clip keeps that from scrolling a phone sideways).
 
     The title bar's look button opens the "Pick a look" panel (LandingLookPicker) over the
     dashboard's trailing side. Hovering or focusing a cell previews that style and theme on the
@@ -18,9 +18,6 @@
     body faces (and chart series) into every knob not locked on /themes, exactly like a pick
     there. Only the dashboard shows those faces (it uses font-sans); the landing page's own type
     (Bricolage, Geist) stays fixed by design.
-
-    Under RTL the wipe runs from the other edge, so the clip and the divider follow the range
-    input's own direction.
 *@
 <div @ref="_frame" class="scroll-mt-16 rounded-3xl border bg-card text-card-foreground shadow-[0_60px_140px_-60px_color-mix(in_oklab,var(--primary)_55%,transparent)]">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2.5">
@@ -41,24 +38,17 @@
         </button>
     </div>
 
-    <div class="relative h-[26rem] [--wipe-h:26rem] [--wipe:0.875rem] sm:h-[36rem] sm:[--wipe-h:36rem] md:[--wipe:13rem] xl:[--wipe:34%]">
-        <div class="absolute inset-0 overflow-hidden rounded-b-[calc(1.5rem-1px)]">
-            <div class="absolute inset-0" style="@BaseClip" inert aria-hidden="true">
+    <div class="relative h-[26rem] sm:h-[36rem]">
+        <LandingCompare>
+            <Before>
                 <LandingDashboardBase />
                 <span class="pointer-events-none absolute bottom-3 start-3 z-[5] rounded bg-white px-1.5 py-0.5 font-landing-mono text-xs tracking-wide text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">BEFORE<span class="max-xl:hidden"> · Blaizio.Base, behavior only</span></span>
-            </div>
-            <div class="absolute inset-0" style="@Clip">
+            </Before>
+            <After>
                 <LandingDashboard />
                 <span class="pointer-events-none absolute bottom-3 end-3 z-[5] rounded bg-background px-1.5 py-0.5 font-landing-mono text-xs tracking-wide text-muted-foreground" aria-hidden="true">AFTER<span class="max-sm:hidden"> · your source, @ActiveStyle × @ActivePreset</span></span>
-            </div>
-            <div data-wipe-handle class="pointer-events-none absolute inset-y-0 z-[11] w-0.5 -translate-x-1/2 bg-primary shadow-[0_0_28px_color-mix(in_oklab,var(--primary)_60%,transparent)] transition-opacity rtl:translate-x-1/2" style="@Handle" aria-hidden="true"></div>
-        </div>
-
-        <input @ref="_wipe" type="range" min="0" max="100" value="@Start" aria-label="Wipe between the unstyled Base layer and the styled components"
-               aria-valuetext="@($"{Start}% unstyled")" class="landing-wipe absolute inset-y-0 -start-6 z-10 h-full w-[calc(100%+3rem)]" />
-        <span data-wipe-knob class="pointer-events-none absolute top-1/2 z-[11] flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white text-neutral-900 shadow-lg ring-1 ring-black/10 rtl:translate-x-1/2" style="@Handle" aria-hidden="true">
-            <BzIcon Icon="@Tabler.Outline.ArrowsHorizontal" Class="size-5" />
-        </span>
+            </After>
+        </LandingCompare>
 
         @if (_open && _sheet)
         {
@@ -83,38 +73,6 @@
     private string ActiveStyle => _preview?.Style ?? State.Style;
     private string ActivePreset => _preview?.Preset ?? State.Preset;
 
-    // The divider runs the full width (0 shows only your source, 100 only Base). The styled layer
-    // shows from the divider to the trailing edge and the Base layer from the leading edge to the
-    // divider (clipping both keeps the white Base page from showing a hairline past the styled
-    // layer's edge). Both layers and the line sit in one box with the frame's rounded bottom, and
-    // the frame itself does not clip, so the knob rides the line all the way out, half past the
-    // frame's edge (the page root's overflow-x-clip keeps that from scrolling a phone sideways).
-    //
-    // The range input reaches half a thumb (24px, app.css .landing-wipe) past each side of the
-    // frame: a native thumb never leaves its track, so this puts the thumb's center, the grab
-    // area, exactly on value% of the frame's width, under the knob, even at 0 and 100 where the
-    // knob straddles the border.
-    //
-    // Where the line starts is the stage box's own --wipe, per width, picked so the line cuts
-    // through no text (the two layers set the same words in different faces, so a cut word reads
-    // as two overlapping ones): a strip inside the content padding on a phone, the sidebar's edge
-    // from md, and 34% from xl, where that lands past the table's title and short of its branch
-    // column. Start is only the range input's value until the script runs.
-    //
-    // Dragging never goes through Blazor: docs.ts wipeStart first puts the input's value on the
-    // line the stylesheet drew (and again on a resize, until the first drag), then writes the
-    // input's value into --wipe on this box on every input event; the clips and the handle read
-    // it, so the wipe follows the pointer at frame rate. It also sets data-wipe-edge at 0 and
-    // 100, where the line fades out (app.css) and only the knob marks the edge, and keeps
-    // aria-valuetext current. Under RTL the input's value runs from the right, so everything
-    // measures from there.
-    private const int Start = 34;
-    private ElementReference _wipe;
-    private IJSObjectReference? _wipeHandle;
-    private string Clip => State.Rtl ? "clip-path: inset(0 var(--wipe) 0 0)" : "clip-path: inset(0 0 0 var(--wipe))";
-    private string BaseClip => State.Rtl ? "clip-path: inset(0 0 0 calc(100% - var(--wipe)))" : "clip-path: inset(0 calc(100% - var(--wipe)) 0 0)";
-    private string Handle => State.Rtl ? "right: var(--wipe)" : "left: var(--wipe)";
-
     private static string Label(string value, bool style) => style
         ? DocsThemes.Label(DocsThemes.Styles, value)
         : Presets.All.FirstOrDefault(p => p.Name == value)?.Label ?? value;
@@ -127,7 +85,6 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        _wipeHandle = await Js.WipeStartAsync(_wipe);
         var style = await Js.GetStyleAsync();
         var preset = await Js.GetPresetAsync();
         if (DocsThemes.Styles.Any(s => s.Value == style)) State.Style = style;
@@ -233,15 +190,6 @@
     {
         State.Changed -= OnStateChanged;
         _settle?.Cancel();
-        try
-        {
-            if (_wipeHandle is not null)
-            {
-                await _wipeHandle.InvokeVoidAsync("dispose");
-                await _wipeHandle.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException) { }
         if (_preview is null) return;
         try { await PreviewAsync(null); await _pump; }
         catch (JSDisconnectedException) { }
