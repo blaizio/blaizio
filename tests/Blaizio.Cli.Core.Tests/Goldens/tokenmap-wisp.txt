@@ -212,6 +212,9 @@ bz-field-set => has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-g
 bz-field-title => gap-2 group-data-[disabled=true]/field:opacity-50 text-sm font-medium
 bz-font-heading => font-heading
 bz-hover-card-content => bg-popover text-popover-foreground w-72 ring-1 outline-none rounded-3xl p-4 text-sm shadow-lg ring-foreground/5 dark:ring-foreground/10
+bz-image-compare => rounded-xl
+bz-image-compare-knob => rounded-full
+bz-image-compare-label => rounded-full
 bz-input => border file:font-medium bg-input/50 border-transparent focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 h-8 rounded-2xl px-2.5 py-1 text-base transition-[color,box-shadow] duration-200 file:h-6 file:text-sm focus-visible:ring-2 aria-invalid:ring-2 md:text-sm
 bz-input-group => border has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 bg-input/50 border-transparent has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[[data-slot][aria-invalid=true]]:border-destructive dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 h-8 rounded-2xl transition-[color,box-shadow] duration-200 has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-2 has-[>[data-align=inline-end]]:[&>input]:pe-1.5 has-[>[data-align=inline-start]]:[&>input]:ps-1.5 in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-start]]:h-auto
 bz-input-group-addon => text-muted-foreground h-auto font-medium group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:bg-muted-foreground/10 gap-2 py-1.5 text-sm **:data-[slot=kbd]:rounded-2xl **:data-[slot=kbd]:px-1.5 [&>svg:not([class*='size-'])]:size-4
@@ -292,12 +295,14 @@ bz-sidebar-menu-badge => rounded-lg
 bz-sidebar-menu-button => rounded-lg
 bz-sidebar-menu-skeleton => rounded-lg
 bz-sidebar-menu-sub-button => rounded-lg
+bz-signature-pad => rounded-xl
 bz-skeleton => bg-muted rounded-2xl
 bz-slider => group/slider
 bz-slider-range => bg-primary group-data-[color=success]/slider:bg-success group-data-[color=warning]/slider:bg-warning group-data-[color=info]/slider:bg-info group-data-[color=destructive]/slider:bg-destructive
-bz-slider-thumb => group-data-[color=success]/slider:border-success group-data-[color=warning]/slider:border-warning group-data-[color=info]/slider:border-info group-data-[color=destructive]/slider:border-destructive ring-black/10 not-dark:bg-clip-padding ring-1 size-4 rounded-2xl bg-white shadow-md transition-[color,box-shadow] duration-200 hover:ring-4 hover:ring-ring/30 focus-visible:ring-4 focus-visible:ring-ring/30
+bz-slider-thumb => group-data-[color=success]/slider:border-success group-data-[color=warning]/slider:border-warning group-data-[color=info]/slider:border-info group-data-[color=destructive]/slider:border-destructive ring-black/10 not-dark:bg-clip-padding ring-1 size-4 rounded-2xl bg-white shadow-md transition-[color,box-shadow] duration-200 hover:ring-4 hover:ring-ring/30 [&:focus-visible:where(:not([data-pointer-focus]))]:ring-4 [&:focus-visible:where(:not([data-pointer-focus]))]:ring-ring/30
 bz-slider-track => bg-input/90 rounded-2xl data-horizontal:h-1 data-vertical:w-1
 bz-spinner => size-4
+bz-stepper-indicator => rounded-full
 bz-switch => data-checked:bg-primary focus-visible:border-ring shrink-0 data-checked:focus-visible:border-primary-foreground data-checked:focus-visible:ring-2 data-checked:focus-visible:ring-ring data-[color=success]:data-checked:bg-success data-[color=success]:data-checked:focus-visible:border-success-foreground data-[color=warning]:data-checked:bg-warning data-[color=warning]:data-checked:focus-visible:border-warning-foreground data-[color=info]:data-checked:bg-info data-[color=info]:data-checked:focus-visible:border-info-foreground data-[color=destructive]:data-checked:bg-destructive data-[color=destructive]:data-checked:focus-visible:border-destructive-foreground data-unchecked:bg-input/90 data-checked:border-primary border-2 data-unchecked:border-transparent focus-visible:ring-ring/30 rounded-2xl focus-visible:ring-2 aria-invalid:ring-2 data-[size=default]:h-5 data-[size=default]:w-8 data-[size=sm]:h-4 data-[size=sm]:w-6 data-[size=lg]:h-6 data-[size=lg]:w-10 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50
 bz-switch-icon => group-data-[size=sm]/switch:[&_svg:not([class*='size-'])]:size-2 group-data-[size=default]/switch:[&_svg:not([class*='size-'])]:size-2.5 group-data-[size=lg]/switch:[&_svg:not([class*='size-'])]:size-3
 bz-switch-thumb => bg-background dark:data-unchecked:bg-foreground dark:data-checked:bg-primary-foreground rounded-2xl shadow-sm group-data-[size=default]/switch:size-4 group-data-[size=sm]/switch:size-3 group-data-[size=lg]/switch:size-5 data-checked:translate-x-[calc(100%-4px)] rtl:data-checked:-translate-x-[calc(100%-4px)] data-unchecked:translate-x-0 not-dark:bg-clip-padding
@@ -364,6 +369,7 @@ bz-tooltip-variant-primary => bg-primary text-primary-foreground [--bz-tooltip-f
 bz-tooltip-variant-secondary => bg-secondary text-secondary-foreground [--bz-tooltip-fill:var(--secondary)]
 bz-tooltip-variant-success => bg-success text-success-foreground [--bz-tooltip-fill:var(--success)]
 bz-tooltip-variant-warning => bg-warning text-warning-foreground [--bz-tooltip-fill:var(--warning)]
+bz-tour-light => rounded-xl
 bz-trace => gap-2 *:has-[>[data-slot=trace-line]]:focus-visible:ring-2 *:has-[>[data-slot=trace-line]]:rounded-lg *:has-[>[data-slot=trace-line]]:focus-visible:ring-ring/30
 bz-trace-collapsible-content-inner => ms-[calc(--spacing(2)-1px)] mt-2 mb-1 border-s pe-1 ps-4 leading-relaxed
 bz-trace-collapsible-trigger => gap-1 focus-visible:ring-2 rounded-lg focus-visible:ring-ring/30

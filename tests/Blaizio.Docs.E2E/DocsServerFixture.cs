@@ -181,6 +181,7 @@ public sealed class DocsServerFixture : IAsyncLifetime
             ColorScheme = theme == "dark" ? ColorScheme.Dark : ColorScheme.Light,
             ReducedMotion = ReducedMotion.Reduce,
         });
+        await KeepEveryResourceEntryAsync(context);
         await context.AddInitScriptAsync(
             $"localStorage.setItem('blaizio-style', '{style}');" +
             $"localStorage.setItem('blaizio-dir', '{dir}');" +
@@ -195,9 +196,15 @@ public sealed class DocsServerFixture : IAsyncLifetime
         [CallerFilePath] string callerFile = "", [CallerMemberName] string callerMember = "")
     {
         var context = await Browser.NewContextAsync(options);
+        await KeepEveryResourceEntryAsync(context);
         if (ScriptCoverage.Enabled) return ScriptCoverage.Watch(context, ScriptCoverage.TestName(callerFile, callerMember));
         return context;
     }
+
+    // Tests wait for a script module by its resource timing entry. A browser keeps 250 of those and
+    // drops the rest, and the site's own assemblies come close to that before the first module.
+    private static Task KeepEveryResourceEntryAsync(IBrowserContext context) =>
+        context.AddInitScriptAsync("performance.setResourceTimingBufferSize(2000);");
 
     /// <summary>The selector whose presence means Blazor has rendered <paramref name="route"/>:
     /// every docs page leads with an h1 except /themes, a full-bleed composer.</summary>
