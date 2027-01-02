@@ -8,6 +8,10 @@ lockstep under one version.
 
 ## Unreleased
 
+### Added
+- **Icons**: `BzGlyphs` has `ArrowBackUp`, `ArrowForwardUp`, `Eraser`, `Download`, `Upload`,
+  `Feather`, `Ballpen`, `Highlight` and `Brush`.
+
 ### Changed
 - **Dependencies**: `@floating-ui/dom` 1.8.1 (was 1.8.0) in Blaizio.Base, which places every popup,
   menu and tooltip. It corrects positions inside scaled containers and under the CSS `zoom`

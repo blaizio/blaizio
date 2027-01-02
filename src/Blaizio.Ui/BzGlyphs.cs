@@ -89,6 +89,24 @@ public static class BzGlyphs
     public static Icon Photo => Tabler.Outline.Photo;
     /// <summary>Edit: the data table's edit actions column.</summary>
     public static Icon Pencil => Tabler.Outline.Pencil;
+    /// <summary>Undo the last step.</summary>
+    public static Icon ArrowBackUp => Tabler.Outline.ArrowBackUp;
+    /// <summary>Redo the last undone step.</summary>
+    public static Icon ArrowForwardUp => Tabler.Outline.ArrowForwardUp;
+    /// <summary>A fountain pen: a line that follows the hand.</summary>
+    public static Icon Feather => Tabler.Outline.Feather;
+    /// <summary>A ballpoint: a thin, even line.</summary>
+    public static Icon Ballpen => Tabler.Outline.Ballpen;
+    /// <summary>A marker: a broad, even line.</summary>
+    public static Icon Highlight => Tabler.Outline.Highlight;
+    /// <summary>A brush: from a hairline to a broad line.</summary>
+    public static Icon Brush => Tabler.Outline.Brush;
+    /// <summary>Wipe a drawing surface.</summary>
+    public static Icon Eraser => Tabler.Outline.Eraser;
+    /// <summary>Save to a file.</summary>
+    public static Icon Download => Tabler.Outline.Download;
+    /// <summary>Choose a file to upload.</summary>
+    public static Icon Upload => Tabler.Outline.Upload;
 
     // Code and text
     /// <summary>Copy to the clipboard: code block copy button.</summary>
