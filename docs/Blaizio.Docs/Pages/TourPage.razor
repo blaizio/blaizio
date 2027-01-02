@@ -1,0 +1,55 @@
+@page "/docs/components/tour"
+@using Blaizio.Docs.Examples.Tour
+<PageTitle>Tour - Blaizio</PageTitle>
+
+<div class="typeset typeset-docs space-y-10">
+    <header class="docs-page-header space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold tracking-tight">Tour</h1>
+            <DocBadges Slug="tour" />
+        </div>
+        <p>Walks a new user through a page: everything goes dark except the element a step is about, with a card beside it. The elements need no wrapper, only something a CSS selector can find. For a tip that can wait, a hotspot puts a pulsing dot on the element instead.</p>
+    </header>
+
+    <UsageBlock Example="typeof(TourUsageExample)"
+                Description="Place `BzTour` anywhere on the page and give it a `BzTourStep` per stop, in order. `Target` is a CSS selector." />
+
+    <CompositionTree Root="Anatomy"
+                     Description="The steps render nothing where they stand. `BzTourHotspot` is separate and needs no tour." />
+
+    <section>
+        <h2 data-toc class="scroll-mt-20">Accessibility</h2>
+        <ul>
+            <li>The card is a <code>dialog</code> named by the step's title. It takes the keyboard focus, and gives it back when the tour ends.</li>
+            <li>The left and right arrow keys move between steps and Escape ends the tour. <code>ArrowKeys</code> and <code>CloseOnEscape</code> turn those off.</li>
+            <li>A new step is read out while the focus stays on the button that was pressed.</li>
+            <li>A target outside the screen is scrolled into view, without the animation when the visitor asked for reduced motion.</li>
+        </ul>
+    </section>
+
+    <ExamplesHeading />
+
+    <Demo Title="Default" Description="`Side` and `Align` place the card. It flips when there is no room. `OnClose` tells a finished tour from one that was left early, for example to not show it again." Example="typeof(TourDefaultExample)" />
+
+    <Demo Title="Trying it out" Description="With `Interactive` the target takes presses while the step shows. Call `NextAsync` on the tour to go on when it was used." Example="typeof(TourInteractiveExample)" />
+
+    <Demo Title="Steps behind something closed" Description="`OnShow` runs before a step shows: open the panel its target is in. The tour waits up to half a second for the target to appear." Example="typeof(TourOpenExample)" />
+
+    <Demo Title="Hotspot" Description="@HotspotDescription" Example="typeof(TourHotspotExample)" />
+
+    <Demo Title="Your own card" Description="`CardTemplate` replaces what the card holds. Its context has the step, the count and the ways to move. Put `TitleId` and `DescriptionId` on your texts, which name the card for screen readers." Example="typeof(TourTemplateExample)" />
+
+    <Demo Title="Customization" Description="`Class` styles the card and `LightClass` the light. `Show` parameters turn off the dots, the count, the skip button and the arrow." Example="typeof(TourCustomExample)" />
+
+    <Demo Title="RTL" Description="The card and its buttons mirror, and the left arrow key goes forward." Example="typeof(TourRtlExample)" />
+
+</div>
+
+@code {
+    private const string HotspotDescription =
+        "Wrap the element in `BzTourHotspot`. The dot goes away for good once the tip is dismissed: keep `@bind-Dismissed` with the user's settings.";
+
+    private static readonly CompositionNode Anatomy = new("BzTour",
+        new CompositionNode("BzTourStep"),
+        new CompositionNode("BzTourStep"));
+}

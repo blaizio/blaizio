@@ -1,0 +1,25 @@
+<BzStepper DefaultValue="2" Linear="false" Class="max-w-xl">
+    <BzStepperList AriaLabel="Checkout" Class="[--bz-stepper-indicator:2.5rem]">
+        @foreach (var (step, title, icon) in Steps)
+        {
+            <BzStepperItem Step="@step">
+                <BzStepperTrigger>
+                    <BzStepperIndicator ShowStateIcon="false">
+                        <BzIcon Icon="@icon" />
+                    </BzStepperIndicator>
+                    <BzStepperTitle>@title</BzStepperTitle>
+                </BzStepperTrigger>
+                <BzStepperSeparator />
+            </BzStepperItem>
+        }
+    </BzStepperList>
+</BzStepper>
+
+@code {
+    private static readonly (int Step, string Title, Icon Icon)[] Steps =
+    [
+        (1, "Cart", Tabler.Outline.ShoppingCart),
+        (2, "Delivery", Tabler.Outline.Truck),
+        (3, "Payment", Tabler.Outline.CreditCard),
+    ];
+}

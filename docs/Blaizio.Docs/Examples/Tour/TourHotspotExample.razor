@@ -1,0 +1,13 @@
+<div class="flex flex-wrap items-center gap-8">
+    <BzTourHotspot @bind-Dismissed="_seen" Title="New: shared views" Description="Save a filter as a view, and share it with your team.">
+        <BzButton Variant="ButtonVariant.Outline">Views</BzButton>
+    </BzTourHotspot>
+    @if (_seen)
+    {
+        <BzButton Variant="ButtonVariant.Link" OnClick="@(() => _seen = false)">Show the tip again</BzButton>
+    }
+</div>
+
+@code {
+    private bool _seen;
+}

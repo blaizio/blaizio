@@ -1,0 +1,20 @@
+<div class="flex w-full max-w-md flex-col gap-3">
+    <BzButton Variant="ButtonVariant.Outline" Class="self-start" OnClick="@(() => _touring = true)">Where are the filters?</BzButton>
+    <BzCollapsible @bind-Open="_filters" Class="rounded-lg border">
+        <BzCollapsibleTrigger id="tour-filters" Class="flex w-full items-center justify-between p-3 text-sm font-medium">Filters</BzCollapsibleTrigger>
+        <BzCollapsibleContent>
+            <BzLabel id="tour-archived" Class="flex items-center gap-2 border-t p-3"><BzSwitch aria-label="Show archived" /> Show archived</BzLabel>
+        </BzCollapsibleContent>
+    </BzCollapsible>
+</div>
+
+<BzTour @bind-Open="_touring" OnClose="@(_ => _filters = false)">
+    <BzTourStep Target="#tour-filters" Title="Filters live here" Description="They stay closed until you need them." />
+    <BzTourStep Target="#tour-archived" OnShow="@(() => _filters = true)" Title="Bring back the archive" Description="OnShow opened the section, and the tour waited for this switch to appear." />
+    <BzTourStep Target="#not-on-this-page" Title="Never shown" Description="A step whose target is missing is passed over." />
+</BzTour>
+
+@code {
+    private bool _touring;
+    private bool _filters;
+}

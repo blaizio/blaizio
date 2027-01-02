@@ -1,0 +1,20 @@
+<BzButton id="tour-template" Variant="ButtonVariant.Outline" OnClick="@(() => _touring = true)">What is new</BzButton>
+
+<BzTour @bind-Open="_touring" Class="p-0" CloseOnOutsidePress="true">
+    <ChildContent>
+        <BzTourStep Target="#tour-template" Title="A faster editor" Description="Large documents open in half the time." />
+        <BzTourStep Target="#tour-template" Title="Comments" Description="Select any text and start a thread." />
+    </ChildContent>
+    <CardTemplate Context="tour">
+        <BzProgress Value="@(100.0 * tour.Step / tour.Count)" Class="rounded-b-none" aria-label="Progress" />
+        <div class="space-y-3 p-4">
+            <h2 id="@tour.TitleId" class="font-semibold">@tour.Current!.Title</h2>
+            <p id="@tour.DescriptionId" class="text-sm text-muted-foreground">@tour.Current!.Description</p>
+            <BzButton Size="ButtonSize.Sm" Class="w-full" OnClick="@tour.NextAsync">@(tour.IsLast ? "Close" : "Continue")</BzButton>
+        </div>
+    </CardTemplate>
+</BzTour>
+
+@code {
+    private bool _touring;
+}

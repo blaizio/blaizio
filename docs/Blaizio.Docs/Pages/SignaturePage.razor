@@ -1,0 +1,71 @@
+@page "/docs/components/signature"
+@using Blaizio.Docs.Examples.Signature
+<PageTitle>Signature - Blaizio</PageTitle>
+
+<div class="typeset typeset-docs space-y-10">
+    <header class="docs-page-header space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold tracking-tight">Signature</h1>
+            <DocBadges Slug="signature" />
+        </div>
+        <p>Takes a signature three ways: drawn with a pen that follows the speed or pressure of the hand, typed in a handwriting font, or uploaded as a picture. The value is plain data you can store as JSON and turn into an SVG on the server.</p>
+    </header>
+
+    <UsageBlock Example="typeof(SignatureUsageExample)"
+                Description="@UsageDescription" />
+
+    <CompositionTree Root="Anatomy"
+                     Description="`BzSignature` lays these out by itself. Place them by hand for a layout of your own, and leave out the ones you do not need. Each shows only in the ways to sign it belongs to." />
+
+    <section>
+        <h2 data-toc class="scroll-mt-20">Accessibility</h2>
+        <ul>
+            <li>Drawing needs a pointer. Keep <code>SignatureMode.Type</code> in <code>Modes</code>: it is how someone signs with a keyboard or a screen reader.</li>
+            <li>Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z undo and redo strokes, with or without the buttons.</li>
+            <li>Every text is in <code>Labels</code>, a <code>SignatureLabels</code>. Pens, inks, thicknesses and fonts carry their own names.</li>
+            <li>Near-black ink shows lighter on a dark page. The stored color does not change. <code>AdaptInk</code> turns that off.</li>
+        </ul>
+    </section>
+
+    <ExamplesHeading />
+
+    <Demo Title="Default" Description="Three ways to sign, four pens, four thicknesses, three inks and any other color, three fonts. `ShowDownload` adds the button that saves a picture." Example="typeof(SignatureDefaultExample)" />
+
+    <Demo Title="Showing and hiding" Description="Every control has a `Show` parameter. `Modes` limits the ways to sign: with a single one, the switch goes away." Example="typeof(SignatureOptionsExample)" />
+
+    <Demo Title="Your own inks and pens" Description="`Inks`, `Pens` and `Thicknesses` replace the built-in lists. A `SignaturePen` is a few numbers: how thin and thick the line gets, how much it is smoothed, how opaque it is and whether its ends taper. Its `Icon` is optional: without one, the list picks an icon that fits the line." Example="typeof(SignatureInksExample)" />
+
+    <Demo Title="Your own fonts" Description="`Fonts` takes any CSS `font-family`. With a `Source` the font file is loaded for you, and an SVG download carries it along." Example="typeof(SignatureFontsExample)" />
+
+    <Demo Title="Your own layout" Description="With content inside, `BzSignature` renders that content and nothing else. The parts find it by themselves. `BzSignatureTooltip` gives a button of your own the same tooltip." Example="typeof(SignatureComposeExample)" />
+
+    <Demo Title="In a form" Description="An empty signature is `null`, so `[Required]` works as it is. For a plain form post set `Name`: the field then holds the signature as SVG." Example="typeof(SignatureFormExample)" />
+
+    <Demo Title="Saving" Description="`ToSvg` on the value needs no browser. `ToImageAsync` on the component makes a PNG, JPEG, WebP or SVG file, cut to the ink unless `Trim` is off." Example="typeof(SignatureSaveExample)" />
+
+    <Demo Title="Read only" Description="`ReadOnly` shows a stored signature without the tools." Example="typeof(SignatureReadOnlyExample)" />
+
+    <Demo Title="Customization" Description="`Pen` and `Ink` choose for the signer, and `Width` and `Height` set the proportions. The surface is light in both modes here, so `AdaptInk` is off." Example="typeof(SignatureCustomExample)" />
+
+    <Demo Title="RTL" Description="The tools mirror. The drawing does not." Example="typeof(SignatureRtlExample)" />
+
+</div>
+
+@code {
+    private const string UsageDescription =
+        "Bind a `SignatureValue` with `@bind-Value`. It is `null` until something is signed. The surface fills its container and keeps its proportions, so a signature looks the same on a phone and on a desktop.";
+
+    private static readonly CompositionNode Anatomy = new("BzSignature",
+        new CompositionNode("BzSignatureModes"),
+        new CompositionNode("BzSignatureUndo"),
+        new CompositionNode("BzSignatureRedo"),
+        new CompositionNode("BzSignatureClear"),
+        new CompositionNode("BzSignatureDownload"),
+        new CompositionNode("BzSignatureText"),
+        new CompositionNode("BzSignaturePad"),
+        new CompositionNode("BzSignaturePens"),
+        new CompositionNode("BzSignatureThickness"),
+        new CompositionNode("BzSignatureFonts"),
+        new CompositionNode("BzSignatureInks", new CompositionNode("BzSignatureCustomInk")),
+        new CompositionNode("BzSignatureTooltip"));
+}

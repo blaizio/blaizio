@@ -1,0 +1,36 @@
+<BzSignature Modes="[SignatureMode.Draw, SignatureMode.Type]"
+             Inks="_inks"
+             Pens="_pens"
+             Thicknesses="_thicknesses"
+             Class="max-w-xl" />
+
+@code {
+    private readonly SignatureInk[] _inks =
+    [
+        new("Midnight", "#1e1b4b"),
+        new("Forest", "#14532d"),
+        new("Bordeaux", "#7f1d1d"),
+        new("Copper", "#9a3412"),
+    ];
+
+    // The pencil brings its own icon; the other two get one that fits their line.
+    // Thin and Thick are shares of the chosen thickness: the line runs between them with the
+    // speed of the hand.
+    private readonly SignaturePen[] _pens =
+    [
+        SignaturePen.Fountain,
+        new("Calligraphy") { Thin = 0.3, Thick = 3.2, Smoothing = 0.7 },
+        new("Pencil")
+        {
+            Thin = 0.5, Thick = 0.7, Taper = false, Opacity = 0.7, Smoothing = 0.2,
+            Icon = @<BzIcon Icon="Tabler.Outline.Pencil" />,
+        },
+    ];
+
+    private readonly SignatureThickness[] _thicknesses =
+    [
+        new("Fine", 2),
+        new("Regular", 3),
+        new("Broad", 5),
+    ];
+}

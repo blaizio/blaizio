@@ -1,0 +1,18 @@
+<BzStepper DefaultValue="2" Linear="false" Class="max-w-xl">
+    <BzStepperList AriaLabel="Onboarding" Class="gap-2 [--bz-stepper-indicator:1.5rem]">
+        @for (var i = 1; i <= Steps.Length; i++)
+        {
+            var step = i;
+            <BzStepperItem Step="@step" Class="items-stretch">
+                <BzStepperTrigger Class="w-full justify-items-start gap-2 border-t-4 border-border px-0 pt-3 text-start group-data-[state=completed]/stepper-item:border-emerald-600 group-data-[state=current]/stepper-item:border-emerald-600 group-data-horizontal/stepper-item:justify-items-start group-data-horizontal/stepper-item:px-0 group-data-horizontal/stepper-item:text-start focus-visible:ring-[3px] focus-visible:ring-ring">
+                    <span class="text-xs font-semibold text-emerald-700 uppercase dark:text-emerald-400">Step @step</span>
+                    <BzStepperTitle Class="group-data-horizontal/stepper-item:mt-0">@Steps[step - 1]</BzStepperTitle>
+                </BzStepperTrigger>
+            </BzStepperItem>
+        }
+    </BzStepperList>
+</BzStepper>
+
+@code {
+    private static readonly string[] Steps = ["Account", "Preferences", "Finish"];
+}

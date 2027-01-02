@@ -1,0 +1,24 @@
+<BzStepper Linear="false" DefaultValue="2" Class="max-w-xl">
+    <BzStepperList AriaLabel="Settings">
+        @for (var i = 1; i <= Sections.Length; i++)
+        {
+            var step = i;
+            <BzStepperItem Step="@step">
+                <BzStepperTrigger>
+                    <BzStepperIndicator />
+                    <BzStepperTitle>@Sections[step - 1]</BzStepperTitle>
+                </BzStepperTrigger>
+                <BzStepperSeparator />
+            </BzStepperItem>
+        }
+    </BzStepperList>
+    @for (var i = 1; i <= Sections.Length; i++)
+    {
+        var step = i;
+        <BzStepperContent @key="step" Step="@step" Class="py-6 text-center text-sm text-muted-foreground">@Sections[step - 1]</BzStepperContent>
+    }
+</BzStepper>
+
+@code {
+    private static readonly string[] Sections = ["Profile", "Billing", "Members", "Security"];
+}

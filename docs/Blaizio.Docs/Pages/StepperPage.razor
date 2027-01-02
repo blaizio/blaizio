@@ -1,0 +1,61 @@
+@page "/docs/components/stepper"
+@using Blaizio.Docs.Examples.Stepper
+<PageTitle>Stepper - Blaizio</PageTitle>
+
+<div class="typeset typeset-docs space-y-10">
+    <header class="docs-page-header space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold tracking-tight">Stepper</h1>
+            <DocBadges Slug="stepper" />
+        </div>
+        <p>Splits a long form or setup into numbered steps, in a row or a column. A step can be checked, on the server as well, before it lets the user go on, and one past the last step is the closing page.</p>
+    </header>
+
+    <UsageBlock Example="typeof(StepperUsageExample)"
+                Description="Give every `BzStepperItem` and `BzStepperContent` its `Step`, counted from 1. `BzStepperNext` and `BzStepperPrevious` can stand anywhere inside `BzStepper`. Content with the number after the last step shows once the user finishes." />
+
+    <CompositionTree Root="Anatomy"
+                     Description="The list and the content are separate, so the content can also go inside each item of a vertical stepper." />
+
+    <section>
+        <h2 data-toc class="scroll-mt-20">Accessibility</h2>
+        <ul>
+            <li>The steps are an ordered list, and the current one carries <code>aria-current="step"</code>. Name the list with <code>AriaLabel</code>.</li>
+            <li>Done, failed and loading steps say so to a screen reader. <code>BzStepperIndicator</code> has a parameter for each text.</li>
+            <li>When the button that was pressed goes away with its step, the keyboard focus moves to the new content instead of being lost.</li>
+        </ul>
+    </section>
+
+    <ExamplesHeading />
+
+    <Demo Title="Default" Description="Completed steps can be opened again from the list, the ones ahead cannot. In a narrow space the descriptions give way to the titles." Example="typeof(StepperDefaultExample)" />
+
+    <Demo Title="Vertical" Description="Set `Orientation` to `Vertical` and place each `BzStepperContent` inside its item." Example="typeof(StepperVerticalExample)" />
+
+    <Demo Title="Validation" Description="`OnValueChanging` runs before a step is left. Call `PreventDefault` on its argument to stay. The handler can be asynchronous: `BzStepperNext` shows a spinner until it returns." Example="typeof(StepperValidationExample)" />
+
+    <Demo Title="Any order" Description="Turn `Linear` off to let every step be opened at any time." Example="typeof(StepperFreeExample)" />
+
+    <Demo Title="Progress only" Description="Use `BzStepperLabel` in place of `BzStepperTrigger` for a list nobody presses. `State` marks a step that failed or is running." Example="typeof(StepperProgressExample)" />
+
+    <Demo Title="Icons" Description="The content of `BzStepperIndicator` replaces the number. `ShowStateIcon` turned off keeps it when the step is done. `--bz-stepper-indicator` on the list sets the size." Example="typeof(StepperIconsExample)" />
+
+    <Demo Title="Customization" Description="Without an indicator and a separator the trigger itself is the mark: here a bar that fills." Example="typeof(StepperCustomExample)" />
+
+    <Demo Title="RTL" Description="The steps run from right to left, and the lines fill the same way." Example="typeof(StepperRtlExample)" />
+
+</div>
+
+@code {
+    private static readonly CompositionNode Anatomy = new("BzStepper",
+        new CompositionNode("BzStepperList",
+            new CompositionNode("BzStepperItem",
+                new CompositionNode("BzStepperTrigger",
+                    new CompositionNode("BzStepperIndicator"),
+                    new CompositionNode("BzStepperTitle"),
+                    new CompositionNode("BzStepperDescription")),
+                new CompositionNode("BzStepperSeparator"))),
+        new CompositionNode("BzStepperContent"),
+        new CompositionNode("BzStepperPrevious"),
+        new CompositionNode("BzStepperNext"));
+}

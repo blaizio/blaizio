@@ -1,0 +1,27 @@
+<div class="w-full max-w-xl overflow-hidden rounded-xl border">
+    <div class="flex items-center gap-2 border-b p-3">
+        <BzInputText id="tour-search" Placeholder="Search projects" aria-label="Search projects" Class="max-w-56" />
+        <BzButton id="tour-new" Size="ButtonSize.Sm" Class="ms-auto">New project</BzButton>
+    </div>
+    <ul id="tour-list" class="divide-y text-sm">
+        @foreach (var project in Projects)
+        {
+            <li class="flex items-center justify-between p-3"><span>@project</span><span class="text-muted-foreground">Active</span></li>
+        }
+    </ul>
+    <div class="border-t p-3">
+        <BzButton Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" OnClick="@(() => _touring = true)">Take the tour</BzButton>
+    </div>
+</div>
+
+<BzTour @bind-Open="_touring">
+    <BzTourStep Target="#tour-search" Title="Find anything" Description="Search looks through names, owners and tags." />
+    <BzTourStep Target="#tour-list" Side="Side.Top" Title="Your projects" Description="The one you worked on last is always at the top." />
+    <BzTourStep Target="#tour-new" Side="Side.Left" Title="Start here" Description="A project holds your files, your team and its settings." />
+</BzTour>
+
+@code {
+    private static readonly string[] Projects = ["Website", "Mobile app", "Annual report"];
+
+    private bool _touring;
+}
