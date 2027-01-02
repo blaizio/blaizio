@@ -1,0 +1,121 @@
+@namespace Blaizio.Ui
+@inject ICore Core
+@*
+    A tip that waits: a pulsing dot on the corner of whatever it wraps, which opens a small popover
+    when the visitor is ready for it. Dismissing it takes the dot away for good; remember Dismissed
+    to keep it away on the next visit.
+
+        <BzTourHotspot Title="New: filters" Description="..." @bind-Dismissed="_seen">
+            <BzButton>Filter</BzButton>
+        </BzTourHotspot>
+*@
+
+<span id="@_id" tabindex="-1" class="@Tw.Merge("relative inline-flex outline-none", Class)" @attributes="ForwardedAttributes()">
+    @ChildContent
+    @if (!_gone)
+    {
+        <BzPopover Open="@_open" OpenChanged="@OpenAsync">
+            <BzPopoverTrigger>
+                <RenderAs Context="trigger">
+                    <button type="button"
+                            aria-label="@(AriaLabel ?? $"Tip: {Title}")"
+                            @attributes="trigger.Attributes"
+                            data-slot="tour-hotspot-dot"
+                            class="@Tw.Merge(DotClasses, DotClass)">
+                        <span aria-hidden="true" class="absolute size-3 animate-ping rounded-full bg-primary/70 motion-reduce:animate-none"></span>
+                        <span aria-hidden="true" class="relative size-3 rounded-full bg-primary ring-2 ring-background"></span>
+                    </button>
+                </RenderAs>
+            </BzPopoverTrigger>
+            <BzPopoverContent Side="@Side" Align="@Align" SideOffset="8">
+                <BzPopoverHeader>
+                    <BzPopoverTitle>@Title</BzPopoverTitle>
+                    @if (!string.IsNullOrEmpty(Description))
+                    {
+                        <BzPopoverDescription>@Description</BzPopoverDescription>
+                    }
+                </BzPopoverHeader>
+                @Content
+                <BzButton Size="ButtonSize.Sm" Type="ButtonType.Button" Class="mt-2 self-start" OnClick="@DismissAsync">@DismissLabel</BzButton>
+                <BzPopoverArrow />
+            </BzPopoverContent>
+        </BzPopover>
+    }
+</span>
+
+@code {
+    /// <summary>The tip's heading.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The tip's text.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>More content for the tip, under the text.</summary>
+    [Parameter] public RenderFragment? Content { get; set; }
+
+    /// <summary>Whether the visitor has had the tip. Use with <c>@bind-Dismissed</c>.</summary>
+    [Parameter] public bool? Dismissed { get; set; }
+
+    /// <summary>Raised when the visitor dismisses the tip. Enables <c>@bind-Dismissed</c>.</summary>
+    [Parameter] public EventCallback<bool> DismissedChanged { get; set; }
+
+    /// <summary>Preferred side for the tip. Flips to stay in view. Defaults to <see cref="Blaizio.Side.Bottom"/>.</summary>
+    [Parameter] public Side Side { get; set; } = Side.Bottom;
+
+    /// <summary>Alignment along the dot's edge. Defaults to <see cref="Blaizio.Align.Center"/>.</summary>
+    [Parameter] public Align Align { get; set; } = Align.Center;
+
+    /// <summary>The dismiss button. Defaults to <c>"Got it"</c>.</summary>
+    [Parameter] public string DismissLabel { get; set; } = "Got it";
+
+    /// <summary>Accessible name of the dot. Defaults to <c>"Tip: "</c> and the title.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    /// <summary>Extra classes for the wrapper, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Extra classes for the dot, merged over the defaults. It sits on the top end corner.</summary>
+    [Parameter] public string? DotClass { get; set; }
+
+    /// <summary>What the tip is about.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the wrapper.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    private readonly string _id = Identifier.Create("bz-hotspot");
+    private bool _open;
+    private bool _gone;
+    private bool _refocus;
+
+    protected override void OnParametersSet()
+    {
+        if (Dismissed is { } dismissed) _gone = dismissed;
+    }
+
+    private void OpenAsync(bool open) => _open = open;
+
+    private async Task DismissAsync()
+    {
+        _open = false;
+        _gone = true;
+        _refocus = true;
+        await DismissedChanged.InvokeAsync(true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_refocus || !_gone) return;
+        _refocus = false;
+        // The dot that would get the focus back is gone: it goes to what the tip was about.
+        await Core.FocusAsync(_id);
+    }
+
+    private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
+        new PropBuilder().Data("slot", "tour-hotspot").Merge(Attributes);
+
+    // 24px to press, 12px to see.
+    private const string DotClasses =
+        "absolute -end-3 -top-3 z-1 flex size-6 cursor-pointer items-center justify-center rounded-full outline-none " +
+        "focus-visible:ring-[3px] focus-visible:ring-ring";
+}

@@ -18,6 +18,8 @@ lockstep under one version.
   replaced, and the parts can be laid out by hand.
 - **Stepper**: numbered steps in a row or a column, with a check before each step is left that may
   be asynchronous, error and loading states, and a closing page.
+- **Tour**: a guided walk through a page that lights one element at a time, and `BzTourHotspot`, a
+  tip behind a pulsing dot.
 - **Icons**: `BzGlyphs` has `ArrowBackUp`, `ArrowForwardUp`, `Eraser`, `Download`, `Upload`,
   `Feather`, `Ballpen`, `Highlight` and `Brush`.
 

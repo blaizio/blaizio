@@ -1,0 +1,163 @@
+@namespace Blaizio.Ui
+@using System.Globalization
+@*
+    Styled guided tour - darkens the page except for the step's target and puts a card beside it.
+    The targets stay where they are and need nothing but something a CSS selector can find.
+
+        <BzTour @bind-Open="_touring">
+            <BzTourStep Target="#search" Title="Find anything" Description="..." />
+            <BzTourStep Target="#new" Title="Start here" Description="..." />
+        </BzTour>
+
+    CardTemplate replaces what the card holds; the surface, the light and the keys stay.
+*@
+
+<BaseTour @ref="_base"
+           Open="@Open"
+           DefaultOpen="@DefaultOpen"
+           OpenChanged="@OpenChanged"
+           Step="@Step"
+           StepChanged="@StepChanged"
+           OnClose="@OnClose">
+    @ChildContent
+    <BaseTourContent CloseOnEscape="@CloseOnEscape"
+                      CloseOnOutsidePress="@CloseOnOutsidePress"
+                      ArrowKeys="@ArrowKeys"
+                      Class="@RootClasses"
+                      LightClass="@Tw.Merge(LightClasses, LightClass)"
+                      CardClass="@Tw.Merge(CardClasses, Class)"
+                      CardAttributes="CardAttributes()"
+                      Attributes="RootAttributes()">
+        <CascadingValue Value="@_labels" IsFixed="false">
+            <BzTourCard Template="@CardTemplate" />
+        </CascadingValue>
+        @if (ShowArrow)
+        {
+            <BzPopoverArrow Class="transition-none" />
+        }
+    </BaseTourContent>
+</BaseTour>
+
+@code {
+    /// <summary>Whether the tour is running. Use with <c>@bind-Open</c>.</summary>
+    [Parameter] public bool? Open { get; set; }
+
+    /// <summary>Start running, when uncontrolled.</summary>
+    [Parameter] public bool DefaultOpen { get; set; }
+
+    /// <summary>Raised when the tour opens or closes. Enables <c>@bind-Open</c>.</summary>
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>
+    /// The current step, counted from 1. Use with <c>@bind-Step</c>, for example to go on where the
+    /// visitor left off. Unbound, the tour opens on its first step every time.
+    /// </summary>
+    [Parameter] public int? Step { get; set; }
+
+    /// <summary>Raised with the new step. Enables <c>@bind-Step</c>.</summary>
+    [Parameter] public EventCallback<int> StepChanged { get; set; }
+
+    /// <summary>
+    /// Raised when the visitor ends the tour, with the reason: finished, or left early. The place
+    /// to remember that this visitor has seen it.
+    /// </summary>
+    [Parameter] public EventCallback<TourCloseReason> OnClose { get; set; }
+
+    /// <summary>Show a dot per step. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ShowDots { get; set; } = true;
+
+    /// <summary>Show the step's number and the count. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ShowCount { get; set; } = true;
+
+    /// <summary>Show the button that leaves the tour. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ShowSkip { get; set; } = true;
+
+    /// <summary>Show the arrow that points from the card to the target. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ShowArrow { get; set; } = true;
+
+    /// <summary>Escape ends the tour. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool CloseOnEscape { get; set; } = true;
+
+    /// <summary>A press outside the card ends the tour. Defaults to <see langword="false"/>.</summary>
+    [Parameter] public bool CloseOnOutsidePress { get; set; }
+
+    /// <summary>The left and right arrow keys move between steps. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ArrowKeys { get; set; } = true;
+
+    /// <summary>The button to the next step. Defaults to <c>"Next"</c>.</summary>
+    [Parameter] public string NextLabel { get; set; } = "Next";
+
+    /// <summary>The button to the step before. Defaults to <c>"Back"</c>.</summary>
+    [Parameter] public string BackLabel { get; set; } = "Back";
+
+    /// <summary>The button on the last step. Defaults to <c>"Done"</c>.</summary>
+    [Parameter] public string DoneLabel { get; set; } = "Done";
+
+    /// <summary>The accessible name of the button that leaves the tour. Defaults to <c>"Skip the tour"</c>.</summary>
+    [Parameter] public string SkipLabel { get; set; } = "Skip the tour";
+
+    /// <summary>Words the count from the step and the number of steps. Defaults to <c>"2 of 5"</c>.</summary>
+    [Parameter] public Func<int, int, string>? CountText { get; set; }
+
+    /// <summary>Your own card content. The context carries the step, the count and the ways to move.</summary>
+    [Parameter] public RenderFragment<TourContext>? CardTemplate { get; set; }
+
+    /// <summary>Extra classes for the card, merged over the defaults.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// Extra classes for the light around the target, merged over the defaults. Its shadow darkens
+    /// the page: <c>shadow-[0_0_0_200vmax_rgb(0_0_0/0.7)]</c> makes that darker.
+    /// </summary>
+    [Parameter] public string? LightClass { get; set; }
+
+    /// <summary>The steps.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Any other attributes, forwarded to the card.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    // A tour opened inside a dialog paints above that dialog, like every popup in one.
+    [CascadingParameter(Name = OverlayLayer.CascadeName)] private OverlayLayer? Layer { get; set; }
+
+    private BaseTour? _base;
+    private TourCardOptions _labels = default!;
+
+    protected override void OnParametersSet() =>
+        _labels = new TourCardOptions(ShowDots, ShowCount, ShowSkip, NextLabel, BackLabel, DoneLabel, SkipLabel, CountText ?? DefaultCount);
+
+    private static string DefaultCount(int step, int count) =>
+        string.Create(CultureInfo.CurrentCulture, $"{step} of {count}");
+
+    /// <summary>Start the tour.</summary>
+    public Task StartAsync() => _base?.StartAsync() ?? Task.CompletedTask;
+
+    /// <summary>Go to the next step, or finish from the last one.</summary>
+    public Task NextAsync() => _base?.NextAsync() ?? Task.CompletedTask;
+
+    /// <summary>Go back one step.</summary>
+    public Task PreviousAsync() => _base?.PreviousAsync() ?? Task.CompletedTask;
+
+    /// <summary>Go to a step, counted from 1.</summary>
+    public Task GoToAsync(int step) => _base?.GoToAsync(step) ?? Task.CompletedTask;
+
+    private IReadOnlyDictionary<string, object> RootAttributes() =>
+        new PropBuilder().Data("slot", "tour").Set("style", OverlayLayer.PopupStyle(Layer)).Merge(null);
+
+    private IReadOnlyDictionary<string, object> CardAttributes() =>
+        new PropBuilder().Data("slot", "tour-card").Merge(Attributes);
+
+    private const string RootClasses =
+        "z-50 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 duration-200";
+
+    // The position is animated only on the way to another target (data-moving), or it would trail
+    // behind a page that scrolls.
+    private const string LightClasses =
+        "bz-tour-light shadow-[0_0_0_200vmax_rgb(0_0_0/0.55)] outline-2 outline-ring data-empty:outline-none " +
+        "in-data-moving:transition-[left,top,width,height] in-data-moving:duration-300 in-data-moving:ease-out";
+
+    // The look is the popover's: it is the same kind of card. group/popover lets the arrow follow the side.
+    private const string CardClasses =
+        "bz-popover-content group/popover w-80 max-w-[calc(100vw-1.5rem)] gap-0 p-4 outline-none " +
+        "in-data-moving:transition-[left,top] in-data-moving:duration-300 in-data-moving:ease-out";
+}

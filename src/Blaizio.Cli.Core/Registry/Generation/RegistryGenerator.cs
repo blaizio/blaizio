@@ -122,6 +122,7 @@ public sealed class GeneratorOptions
             ["image-compare"] = "0.4.0",
             ["signature"] = "0.4.0",
             ["stepper"] = "0.4.0",
+            ["tour"] = "0.4.0",
         };
 
     /// <summary>

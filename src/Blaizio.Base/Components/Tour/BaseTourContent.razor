@@ -1,0 +1,153 @@
+@namespace Blaizio
+@inherits PresenceSurfaceBase
+@*
+    The surface of a BaseTour, over the whole screen: a layer that keeps presses off the page, the
+    light around the target, and the card. ts/tour.ts places the light and the card and keeps them
+    on the target while the page scrolls; this component owns what the card says.
+
+    The element that opens and closes (and so the one to animate) is the outer one. While the light
+    travels to the next target it carries data-moving: put the transition of left, top, width and
+    height behind that, or the light trails behind a scrolling page.
+
+    A press on the blocker keeps the focus where it is, on the card.
+*@
+
+@if (Present)
+{
+    <BasePrimitive Element="div" Attributes="BuildAttributes()" ElementRefCaptured="@CaptureElement">
+        <div data-bz-tour-blocker aria-hidden="true" class="@BlockerClass" style="position:absolute;inset:0;pointer-events:auto" @onclick="PressOutsideAsync" @onmousedown:preventDefault="true"></div>
+        <div data-bz-tour-light aria-hidden="true" class="@LightClass" style="position:absolute;pointer-events:none;visibility:hidden"></div>
+        <BaseFocusScope Loop="true" Attributes="BuildCardAttributes()">
+            @ChildContent
+        </BaseFocusScope>
+    </BasePrimitive>
+}
+
+@code {
+    /// <summary>What the card holds.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Class of the card.</summary>
+    [Parameter] public string? CardClass { get; set; }
+
+    /// <summary>Class of the light around the target. Its shadow is what darkens the rest of the page.</summary>
+    [Parameter] public string? LightClass { get; set; }
+
+    /// <summary>Class of the layer that keeps presses off the page.</summary>
+    [Parameter] public string? BlockerClass { get; set; }
+
+    /// <summary>Attributes of the card.</summary>
+    [Parameter] public IReadOnlyDictionary<string, object>? CardAttributes { get; set; }
+
+    /// <summary>Escape ends the tour. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool CloseOnEscape { get; set; } = true;
+
+    /// <summary>A press outside the card ends the tour. Defaults to <see langword="false"/>.</summary>
+    [Parameter] public bool CloseOnOutsidePress { get; set; }
+
+    /// <summary>The left and right arrow keys move between steps. Defaults to <see langword="true"/>.</summary>
+    [Parameter] public bool ArrowKeys { get; set; } = true;
+
+    [CascadingParameter] private TourContext? Tour { get; set; }
+
+    private const string PortalModule = "./_content/blaizio.base/dist/portal.js";
+    private const string DismissModule = "./_content/blaizio.base/dist/dismissableLayer.js";
+    private const string TourModule = "./_content/blaizio.base/dist/tour.js";
+
+    private readonly SurfaceScript _portal = new();
+    private readonly SurfaceScript _dismiss = new();
+    private readonly SurfaceScript _tour = new();
+    private (int Step, string? Target)? _shown;
+
+    protected override bool IsOpen => Tour is { Open: true, Count: > 0 };
+
+    private protected override IDisposable CreateSelfReference() => DotNetObjectReference.Create(this);
+
+    // Torn down in this order; the portal is last, so the node is home before Blazor removes it.
+    private protected override SurfaceScript[] Scripts => [_dismiss, Presence, _tour, _portal];
+
+    private protected override void OnOpening(bool reopened) => _shown = null;
+
+    private IReadOnlyDictionary<string, object> BuildAttributes() =>
+        new PropBuilder(this)
+            .Data("bz-tour", "")
+            .Data("state", Closing ? "closed" : "open")
+            .Data("bz-portal", "")
+            .Set("dir", PortalDirAttribute)
+            .Merge(Attributes, Class, string.IsNullOrEmpty(Style) ? "position:fixed;inset:0;pointer-events:none" : $"position:fixed;inset:0;pointer-events:none;{Style}");
+
+    private IReadOnlyDictionary<string, object> BuildCardAttributes()
+    {
+        var current = Tour?.Current;
+        var props = new PropBuilder()
+            .Data("bz-tour-card", "")
+            .Set("role", "dialog")
+            .Set("tabindex", "-1")
+            // Placed and then shown by ts/tour.ts; Blazor leaves an unchanged style alone.
+            .Set("style", "position:absolute;left:0;top:0;pointer-events:auto;visibility:hidden");
+        if (!string.IsNullOrEmpty(current?.Title)) props.Aria("labelledby", Tour!.TitleId);
+        if (!string.IsNullOrEmpty(current?.Description)) props.Aria("describedby", Tour!.DescriptionId);
+        return props.Merge(CardAttributes, CardClass);
+    }
+
+    private protected override void ClaimScripts()
+    {
+        ClaimPresence();
+        if (!_portal.Claimed) _portal.Claim(Js, PortalModule, "createPortal", Element);
+        if (!_tour.Claimed) _tour.Claim(Js, TourModule, "createTour", Element, SelfReference);
+        if (!Closing && CloseOnEscape && !_dismiss.Claimed)
+        {
+            var options = new DismissableLayerOptions { DismissOnEscape = true, DismissOnOutsidePress = false };
+            _dismiss.Claim(Js, DismissModule, "createDismissableLayer", Element, SelfReference, options);
+        }
+    }
+
+    private protected override async Task OnSurfaceRenderedAsync()
+    {
+        if (Closing)
+        {
+            await _dismiss.ReleaseAsync();
+            return;
+        }
+
+        if (Tour is not { Current: { } step } || _shown == (Tour.Step, step.Target)) return;
+        var opening = _shown is null;
+        var number = Tour.Step;
+        _shown = (number, step.Target);
+        if (opening) await Tour.Root.EnterAsync();
+
+        await _tour.InvokeVoidAsync("show", new TourStepOptions
+        {
+            Step = number,
+            Target = step.Target,
+            Side = step.Side.ToAttribute(),
+            Align = step.Align.ToAttribute(),
+            SideOffset = step.SideOffset,
+            Padding = step.Padding,
+            Interactive = step.Interactive,
+            Keyboard = ArrowKeys,
+        });
+    }
+
+    private Task PressOutsideAsync() =>
+        CloseOnOutsidePress && !Closing && Tour is not null ? Tour.SkipAsync() : Task.CompletedTask;
+
+    /// <summary>Called by the dismissable layer when Escape is pressed while the tour is the topmost surface.</summary>
+    [JSInvokable]
+    public Task OnDismissRequested() => Closing || Tour is null ? Task.CompletedTask : Tour.SkipAsync();
+
+    /// <summary>ts/tour.ts: an arrow key was pressed on the card. The direction is already the reading one.</summary>
+    [JSInvokable]
+    public Task OnArrowKey(bool forward)
+    {
+        if (Closing || Tour is null) return Task.CompletedTask;
+        // A held key must not run off the end and close the tour.
+        if (forward) return Tour.IsLast ? Task.CompletedTask : Tour.NextAsync();
+        return Tour.PreviousAsync();
+    }
+
+    /// <summary>ts/tour.ts: the target of a step is not on the page.</summary>
+    [JSInvokable]
+    public Task OnTargetMissing(int step) =>
+        Closing || Tour is null ? Task.CompletedTask : Tour.Root.PassOverAsync(step);
+}

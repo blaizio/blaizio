@@ -168,3 +168,25 @@ internal sealed class TreeUpdateOptions : JsOptions<TreeUpdateOptions>
     public bool Disabled { get; init; }
     public bool DragEnabled { get; init; }
 }
+
+/// <summary>What one step of a tour asks of <c>show</c> (tour.ts).</summary>
+internal sealed class TourStepOptions : JsOptions<TourStepOptions>
+{
+    /// <summary>The step's number, handed back with every report about it.</summary>
+    public int Step { get; init; }
+
+    /// <summary>A CSS selector. <see langword="null"/> centers the card with nothing lit.</summary>
+    public string? Target { get; init; }
+    public required string Side { get; init; }
+    public required string Align { get; init; }
+    public double SideOffset { get; init; }
+
+    /// <summary>Space between the target and the edge of the light around it, in pixels.</summary>
+    public double Padding { get; init; }
+
+    /// <summary>Let presses through to the target.</summary>
+    public bool Interactive { get; init; }
+
+    /// <summary>The arrow keys move between steps.</summary>
+    public bool Keyboard { get; init; }
+}
