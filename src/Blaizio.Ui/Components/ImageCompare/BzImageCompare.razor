@@ -10,6 +10,8 @@
             <BzImageCompareHandle />
         </BzImageCompare>
 
+    With HandleOnly a press counts on the divider only, and what is beside it stays usable.
+
     Nothing is clipped on the root itself: the items round their own corners. At 0 and at 100 half of
     the knob is outside the images, so leave that much room around them.
 *@
@@ -21,9 +23,10 @@
                    Orientation="@Orientation"
                    FollowPointer="@FollowPointer"
                    Glide="@Glide"
+                   HandleOnly="@HandleOnly"
                    Step="@Step"
                    Disabled="@Disabled"
-                   Class="@Tw.Merge(BaseClasses, Class)"
+                   Class="@Tw.Merge(BaseClasses, HandleOnly ? HandleOnlyClasses : AnywhereClasses, Class)"
                    Attributes="ForwardedAttributes()">
     @ChildContent
 </BaseImageCompare>
@@ -55,6 +58,12 @@
     /// </summary>
     [Parameter] public bool Glide { get; set; }
 
+    /// <summary>
+    /// Only a press on the divider moves it. What is beside it stays usable: buttons, links, text to
+    /// select. Use it to compare live content instead of pictures. Defaults to <see langword="false"/>.
+    /// </summary>
+    [Parameter] public bool HandleOnly { get; set; }
+
     /// <summary>How far one arrow key press moves the divider, in percent. Defaults to <c>1</c>.</summary>
     [Parameter] public double Step { get; set; } = 1;
 
@@ -73,9 +82,14 @@
     private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
         new PropBuilder().Data("slot", "image-compare").Merge(Attributes);
 
+    private const string BaseClasses = "bz-image-compare group/image-compare relative isolate block w-full";
+
     // touch-pan-*: a finger moving along the page still scrolls it; across, it drags the divider.
-    private const string BaseClasses =
-        "bz-image-compare group/image-compare relative isolate block w-full select-none " +
-        "data-horizontal:cursor-ew-resize data-horizontal:touch-pan-y " +
+    private const string AnywhereClasses =
+        "select-none data-horizontal:cursor-ew-resize data-horizontal:touch-pan-y " +
         "data-vertical:cursor-ns-resize data-vertical:touch-pan-x data-disabled:cursor-default";
+
+    // The cursor is the divider's until the pointer lets go, wherever a drag goes.
+    private const string HandleOnlyClasses =
+        "data-dragging:select-none data-dragging:data-horizontal:cursor-ew-resize data-dragging:data-vertical:cursor-ns-resize";
 }

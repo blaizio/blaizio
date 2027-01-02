@@ -7,17 +7,24 @@
  * every report with the position it settled on, so a page that clamps or refuses a value still
  * wins; while a drag is going on, that answer is applied when the drag ends.
  *
+ * At rest the root's property is all there is. While the line moves, its place is written on the two
+ * parts that draw it instead: on the handle, and on the second image as a finished clip
+ * (--bz-image-compare-clip, which nothing inside it inherits). Everything in the images inherits
+ * from the root, and restyling a whole dashboard on every frame is what makes a divider stutter.
+ *
  * With data-glide the line travels to its position instead of jumping there, and bends on the way
  * like a pulled string: the knob leads and both ends trail, further the faster it goes. The bent
- * shape is two more properties, polygons for the styled layer to clip with (--bz-image-compare-clip
- * for the second image, --bz-image-compare-line for the line), announced by data-curved. Only what
- * the screen shows lags behind; the position that is reported is the one asked for.
+ * clip is a polygon then, and so is --bz-image-compare-line on the handle, for the line; data-curved
+ * on the root announces them. Only what the screen shows lags behind; the position that is reported
+ * is the one asked for.
  */
 
 import { focusByPointer, invokeDotNet, invokeDotNetResult } from './core';
 import type { DotNetObjectReference } from './core';
 
+const ROOT_SELECTOR = '[data-bz-image-compare]';
 const HANDLE_SELECTOR = '[data-bz-image-compare-handle]';
+const AFTER_SELECTOR = '[data-bz-image-compare-item][data-side="after"]';
 const POSITION = '--bz-image-compare-position';
 const CLIP = '--bz-image-compare-clip';
 const LINE = '--bz-image-compare-line';
@@ -35,6 +42,12 @@ const BEND_SPEED = 200;
 const BEND_EASE = 0.03;
 // The bend is a parabola drawn with this many straight pieces.
 const PIECES = 24;
+
+try {
+  CSS.registerProperty({ name: CLIP, syntax: '*', inherits: false });
+} catch {
+  /* registered already, or a browser without it: the clip is inherited, and only costs more */
+}
 
 const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -65,7 +78,7 @@ class ImageCompare {
     private value: number,
   ) {
     this.shown = value;
-    if (this.glides) this.paint();
+    if (this.glides) this.rest();
     root.addEventListener('pointerdown', this.onPointerDown);
     root.addEventListener('mousedown', this.onMouseDown);
     root.addEventListener('pointermove', this.onPointerMove);
@@ -106,10 +119,10 @@ class ImageCompare {
       this.stop();
       this.shown = value;
       this.bend = 0;
-      this.paint();
+      this.settle();
       return;
     }
-    // Once now: a style attribute that was written anew has lost what the last frame put there.
+    // Once now: a style attribute that was written anew has lost the position it had.
     this.paint();
     if (this.glideFrame) return;
     this.glideTime = performance.now();
@@ -143,33 +156,60 @@ class ImageCompare {
       this.shown = this.value;
       this.bend = 0;
     }
-    this.paint();
     this.glideFrame = arrived ? 0 : requestAnimationFrame(this.glide);
+    if (arrived) this.settle();
+    else this.paint();
   };
 
+  /** This component's own part, and not the one of a comparison inside an image. */
+  private part(selector: string): HTMLElement | null {
+    return (
+      [...this.root.querySelectorAll<HTMLElement>(selector)].find((el) => el.parentElement?.closest(ROOT_SELECTOR) === this.root) ?? null
+    );
+  }
+
+  /** The line stands where it should: for good, or until the pointer that has it moves on. */
+  private settle(): void {
+    if (this.pointerId !== null || this.following) this.paint();
+    else this.rest();
+  }
+
+  /** One property on the root again, and the stylesheet does the rest, in either direction. */
+  private rest(): void {
+    this.root.toggleAttribute('data-curved', this.glides);
+    this.root.style.setProperty(POSITION, `${round(this.shown)}%`);
+    this.part(AFTER_SELECTOR)?.style.removeProperty(CLIP);
+    const handle = this.part(HANDLE_SELECTOR);
+    handle?.style.removeProperty(POSITION);
+    handle?.style.removeProperty(LINE);
+  }
+
   private paint(): void {
-    const style = this.root.style;
-    style.setProperty(POSITION, `${round(this.shown)}%`);
-    if (!this.glides) {
-      style.removeProperty(CLIP);
-      style.removeProperty(LINE);
-      this.root.removeAttribute('data-curved');
+    // Read first, write after: a read in between would have the browser restyle twice.
+    const { glides, rtl, vertical } = this;
+    const after = this.part(AFTER_SELECTOR)?.style;
+    const handle = this.part(HANDLE_SELECTOR)?.style;
+    handle?.setProperty(POSITION, `${round(this.shown)}%`);
+    this.root.toggleAttribute('data-curved', glides);
+    if (!glides) {
+      const cut = `${round(this.shown)}%`;
+      after?.setProperty(CLIP, vertical ? `inset(${cut} 0 0 0)` : rtl ? `inset(0 ${cut} 0 0)` : `inset(0 0 0 ${cut})`);
+      handle?.removeProperty(LINE);
       return;
     }
 
     // Percentages and pixels, so the shape stays right when the images change size between frames.
-    const [position, bend] = this.rtl ? [100 - this.shown, -this.bend] : [this.shown, this.bend];
-    const end = this.rtl ? '0%' : '100%';
-    const point = (main: string, cross: string): string => (this.vertical ? `${cross} ${main}` : `${main} ${cross}`);
+    const [position, bend] = rtl ? [100 - this.shown, -this.bend] : [this.shown, this.bend];
+    const end = rtl ? '0%' : '100%';
+    const point = (main: string, cross: string): string => (vertical ? `${cross} ${main}` : `${main} ${cross}`);
     const line = (shift: number): string[] =>
       Array.from({ length: PIECES + 1 }, (_, i) => {
         const fromMiddle = (i / PIECES) * 2 - 1;
         const offset = shift - bend * fromMiddle * fromMiddle;
         return point(`calc(${round(position)}% + ${round(offset)}px)`, `${round((i / PIECES) * 100)}%`);
       });
-    style.setProperty(CLIP, `polygon(${[...line(0), point(end, '100%'), point(end, '0%')].join(',')})`);
-    style.setProperty(LINE, `polygon(${[...line(-1), ...line(1).reverse()].join(',')})`);
-    this.root.setAttribute('data-curved', '');
+    after?.setProperty(CLIP, `polygon(${[...line(0), point(end, '100%'), point(end, '0%')].join(',')})`);
+    handle?.setProperty(LINE, `polygon(${[...line(-1), ...line(1).reverse()].join(',')})`);
   }
 
   /** Shows the position now and reports it once per frame, however fast the pointer moves. */
@@ -208,8 +248,7 @@ class ImageCompare {
 
   private onPointerDown = (event: PointerEvent): void => {
     if (this.disabled || event.button !== 0 || this.pointerId !== null) return;
-    // A link or a button laid over the images keeps its own press.
-    if (this.ownPress(event)) return;
+    if (!this.takes(event)) return;
 
     this.pointerId = event.pointerId;
     this.caught = false;
@@ -220,18 +259,22 @@ class ImageCompare {
       /* no active pointer to capture - the root's own listeners still follow it */
     }
     this.root.setAttribute('data-dragging', '');
-    focusByPointer(this.root.querySelector<HTMLElement>(HANDLE_SELECTOR), { preventScroll: true });
+    focusByPointer(this.part(HANDLE_SELECTOR), { preventScroll: true });
     if (!this.undecided) this.move(this.fromPointer(event));
   };
 
-  private ownPress(event: Event): boolean {
-    return !!(event.target as Element | null)?.closest?.('a, button, input, select, textarea');
+  /** Whether a press is the divider's: a link or a button over the images keeps its own, and with
+   *  data-handle-only so does everything that is not the divider. */
+  private takes(event: Event): boolean {
+    const target = event.target as Element | null;
+    if (target?.closest?.('a, button, input, select, textarea')) return false;
+    return !this.root.hasAttribute('data-handle-only') || !!target?.closest?.(HANDLE_SELECTOR);
   }
 
   // The browser's own answer to a press on an image is to focus nothing, which would take the focus
   // off the handle again.
   private onMouseDown = (event: MouseEvent): void => {
-    if (!this.disabled && event.button === 0 && !this.ownPress(event)) event.preventDefault();
+    if (!this.disabled && event.button === 0 && this.takes(event)) event.preventDefault();
   };
 
   private onPointerMove = (event: PointerEvent): void => {
@@ -260,6 +303,7 @@ class ImageCompare {
   private onPointerLeave = (): void => {
     if (!this.following || this.pointerId !== null) return;
     this.following = false;
+    if (!this.glideFrame) this.settle();
     void this.commit();
   };
 
@@ -268,12 +312,15 @@ class ImageCompare {
     this.undecided = false;
     this.root.removeAttribute('data-dragging');
     if (this.answer !== null) this.show(this.answer);
+    else if (!this.glideFrame) this.settle();
     this.answer = null;
     void this.commit();
   }
 
   // The browser's own image drag would end the gesture on the first move.
-  private onDragStart = (event: DragEvent): void => event.preventDefault();
+  private onDragStart = (event: DragEvent): void => {
+    if (this.takes(event)) event.preventDefault();
+  };
 
   // --- keyboard (on the handle) ---
 

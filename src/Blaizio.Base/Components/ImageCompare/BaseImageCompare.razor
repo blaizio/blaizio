@@ -7,8 +7,9 @@
     Headless before/after comparison: two stacked images and a divider that uncovers one or the
     other. Owns the position (0 to 100, from the start edge), controllable via
     Value/DefaultValue/ValueChanged (use @bind-Value). ts/imageCompare.ts moves the divider in the
-    same frame as the pointer by writing --bz-image-compare-position on this element; the styled
-    layer clips the images and places the handle off that property.
+    same frame as the pointer. --bz-image-compare-position on this element is where it rests; the styled
+    layer clips the images and places the handle off that property, which the handle has one of its own
+    of while it moves.
 *@
 
 <CascadingValue Value="@(new ImageCompareContext(_state.Value, Orientation, Disabled))" IsFixed="false">
@@ -47,6 +48,12 @@
     /// system for less motion sees it jump. Defaults to <see langword="false"/>.
     /// </summary>
     [Parameter] public bool Glide { get; set; }
+
+    /// <summary>
+    /// Only a press on the divider moves it. What is beside it stays usable: buttons, links, text to
+    /// select. Use it to compare live content instead of pictures. Defaults to <see langword="false"/>.
+    /// </summary>
+    [Parameter] public bool HandleOnly { get; set; }
 
     /// <summary>How far one arrow key press moves the divider, in percent. Defaults to <c>1</c>.</summary>
     [Parameter] public double Step { get; set; } = 1;
@@ -113,6 +120,7 @@
             .Set("style", $"--bz-image-compare-position:{_rendered!.Value.ToString("0.###", CultureInfo.InvariantCulture)}%");
         if (FollowPointer) props.Data("follow-pointer", "");
         if (Glide) props.Data("glide", "");
+        if (HandleOnly) props.Data("handle-only", "");
         if (Disabled) props.Data("disabled", "");
         return props.Merge(Attributes, Class, Style);
     }

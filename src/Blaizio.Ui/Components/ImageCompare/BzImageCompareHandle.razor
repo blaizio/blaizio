@@ -13,6 +13,7 @@
         <span data-slot="image-compare-line" class="@LineClasses"></span>
         <span data-slot="image-compare-curve" class="@CurveClasses"></span>
     </span>
+    <span aria-hidden="true" data-slot="image-compare-grip" class="@GripClasses"></span>
     @if (ShowKnob)
     {
         <span aria-hidden="true" data-slot="image-compare-knob" class="@KnobClasses">
@@ -57,7 +58,8 @@
     private IReadOnlyDictionary<string, object> ForwardedAttributes() =>
         new PropBuilder().Data("slot", "image-compare-handle").Merge(Attributes);
 
-    // Presses go through to the root: anywhere on the images moves the divider.
+    // Presses go through to the root: anywhere on the images moves the divider. With HandleOnly the
+    // grip and the knob are what takes them.
     private const string BaseClasses =
         "group/image-compare-handle pointer-events-none absolute inset-0 z-2 rounded-[inherit] outline-none " +
         "[--bz-image-compare-knob:2.75rem]";
@@ -68,9 +70,13 @@
     private const string FrameClasses =
         "absolute inset-0 overflow-hidden rounded-[inherit] group-data-curved/image-compare:[filter:drop-shadow(0_0_2px_rgb(0_0_0/0.45))]";
 
-    // The line of a divider that glides: the whole surface, cut to the bent line.
+    // The line of a divider that glides: the whole surface, cut to the bent line, or to a straight one
+    // while it rests.
     private const string CurveClasses =
-        "absolute inset-0 hidden bg-white [clip-path:var(--bz-image-compare-line)] " +
+        "absolute inset-0 hidden bg-white " +
+        "group-data-horizontal/image-compare-handle:[clip-path:var(--bz-image-compare-line,inset(0_calc(100%-var(--bz-image-compare-position)-1px)_0_calc(var(--bz-image-compare-position)-1px)))] " +
+        "group-data-horizontal/image-compare-handle:rtl:[clip-path:var(--bz-image-compare-line,inset(0_calc(var(--bz-image-compare-position)-1px)_0_calc(100%-var(--bz-image-compare-position)-1px)))] " +
+        "group-data-vertical/image-compare-handle:[clip-path:var(--bz-image-compare-line,inset(calc(var(--bz-image-compare-position)-1px)_0_calc(100%-var(--bz-image-compare-position)-1px)_0))] " +
         "group-data-curved/image-compare:block group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:bg-ring";
 
     // White, with a shadow: visible on any picture, in light and in dark.
@@ -81,6 +87,17 @@
         "group-data-vertical/image-compare-handle:inset-x-0 group-data-vertical/image-compare-handle:h-0.5 " +
         "group-data-vertical/image-compare-handle:top-[calc(var(--bz-image-compare-position)-1px)]";
 
+    // A strip along the line, as wide as the knob: two pixels are hard to hit.
+    private const string GripClasses =
+        "absolute hidden group-data-handle-only/image-compare:block group-data-handle-only/image-compare:pointer-events-auto " +
+        "group-data-disabled/image-compare:hidden " +
+        "group-data-horizontal/image-compare-handle:inset-y-0 group-data-horizontal/image-compare-handle:w-(--bz-image-compare-knob) " +
+        "group-data-horizontal/image-compare-handle:start-[calc(var(--bz-image-compare-position)-var(--bz-image-compare-knob)/2)] " +
+        "group-data-horizontal/image-compare-handle:cursor-ew-resize group-data-horizontal/image-compare-handle:touch-pan-y " +
+        "group-data-vertical/image-compare-handle:inset-x-0 group-data-vertical/image-compare-handle:h-(--bz-image-compare-knob) " +
+        "group-data-vertical/image-compare-handle:top-[calc(var(--bz-image-compare-position)-var(--bz-image-compare-knob)/2)] " +
+        "group-data-vertical/image-compare-handle:cursor-ns-resize group-data-vertical/image-compare-handle:touch-pan-x";
+
     // Centered on the line by its start and not by a translate, so right-to-left needs no twin. It takes
     // the pointer itself: at the ends half of it is outside the images that take it otherwise.
     private const string KnobClasses =
@@ -89,6 +106,8 @@
         "group-data-disabled/image-compare:hidden motion-reduce:transition-none " +
         "group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-[3px] group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-ring " +
         "group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-offset-2 group-[:focus-visible:where(:not([data-pointer-focus]))]/image-compare-handle:ring-offset-background " +
+        "group-data-horizontal/image-compare-handle:cursor-ew-resize group-data-horizontal/image-compare-handle:touch-pan-y " +
+        "group-data-vertical/image-compare-handle:cursor-ns-resize group-data-vertical/image-compare-handle:touch-pan-x " +
         "group-data-horizontal/image-compare-handle:top-[calc(50%-var(--bz-image-compare-knob)/2)] " +
         "group-data-horizontal/image-compare-handle:start-[calc(var(--bz-image-compare-position)-var(--bz-image-compare-knob)/2)] " +
         "group-data-vertical/image-compare-handle:start-[calc(50%-var(--bz-image-compare-knob)/2)] " +
